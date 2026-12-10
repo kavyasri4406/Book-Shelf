@@ -242,6 +242,10 @@
   @keyframes scanln{from{top:15%}to{top:85%}}
   .scanmsg{position:absolute;left:12px;right:12px;bottom:14px;text-align:center;color:#fff;font-size:13px;text-shadow:0 1px 3px #000}
   .scantype{display:flex;gap:8px;padding:10px 14px 18px;background:#111}.scantype input{flex:1}
+  .witem{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.witem .wc{width:64px;flex:none;cursor:pointer}
+  .witem .wb{flex:1;min-width:0}.witem .wb>b{display:block;font:700 15px Georgia,serif;cursor:pointer}.witem .wb>span{font-size:12px;color:var(--muted)}
+  .wprice{display:flex;align-items:center;gap:6px;margin:8px 0}.wprice em{font-style:normal;color:var(--muted)}.wprice input{width:120px;padding:8px 10px}
+  .wact{display:flex;flex-wrap:wrap;gap:6px}.wact .fchip2{text-decoration:none;font-size:12px;padding:6px 11px}
   .wcard{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:14px;padding:12px;margin-top:10px}
   .wcard span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}.wcard b{display:block;font:700 16px Georgia,serif}.wcard i{font-style:normal;color:var(--yellow);font-size:13px}
   .wcard .rst{display:inline;color:var(--yellow);font-size:14px;text-transform:none;letter-spacing:1px}.wcard .rst i{color:#4a4a50}
@@ -647,9 +651,10 @@ function addFromResult(o,st){
   const b={id:uid(),title:o.title,author:o.author||'',cover:o.cover||'',pages:o.pages||0,current:0,status:'want',added:today(),isbn:o.isbn||'',
     year:o.year||'',publisher:o.publisher||'',lang:o.lang||[],subjects:o.subjects||[],ratingAvg:o.rating||0,authorKey:o.authorKey||'',work:o.work||''};
   if(o.desc)b.desc=o.desc.slice(0,900);
+  const wish=st==='wish';if(wish){st='want';b.wish={price:'',added:today()}}
   S.books.push(b);setStatus(b,st);if(st==='reading')S.currentId=b.id;
   if(!curLib().books.includes(b.id))curLib().books.push(b.id);   // a new book goes on the library that is open, and only there
-  save();closeModal();toast('Added to your library');
+  save();closeModal();toast(wish?'Added to your wishlist':'Added to your library');
   if(page&&(page.type==='author'||page.type==='subject'))repaintPage();else render();
 }
 function bookSheet(o){
@@ -659,7 +664,7 @@ function bookSheet(o){
     ${o.subjects&&o.subjects.length?`<div class="tags" style="margin-top:12px">${o.subjects.map(s=>`<button class="tag" data-sj="${esc(s)}">${esc(s)}</button>`).join('')}</div>`:''}
     <p class="binfo" id="bsd" style="margin:12px 0;max-height:150px;overflow:auto">${esc(o.desc||(o.work?'Loading description…':''))}</p>
     <div class="sec" style="margin-top:4px">Add to your library</div>
-    <div class="stack" style="margin:0"><button class="btn y" data-s="reading">Currently reading</button><button class="btn" data-s="want">Want to read</button><button class="btn" data-s="finished">Already finished</button></div>`,()=>{
+    <div class="stack" style="margin:0"><button class="btn y" data-s="reading">Currently reading</button><button class="btn" data-s="want">Want to read</button><button class="btn" data-s="finished">Already finished</button><button class="btn" data-s="wish">+ Wishlist (to buy)</button></div>`,()=>{
     $('#modal').querySelectorAll('[data-s]').forEach(x=>x.onclick=()=>addFromResult(o,x.dataset.s));
     if($('#bsa'))$('#bsa').onclick=()=>openAuthor(o.author.split(',')[0].trim(),o.authorKey);
     $('#modal').querySelectorAll('[data-sj]').forEach(x=>x.onclick=()=>openSubject(x.dataset.sj));
@@ -1580,7 +1585,9 @@ function noteModal(n,autoScan){
     <div class="qlab"><label>Quote</label><span class="row" style="gap:6px"><button type="button" class="chip" id="scan">${ic(CAM)}Camera</button><button type="button" class="chip" id="scang">${ic(IMG)}Photo</button></span></div><div class="scanst" id="scanst"></div><textarea id="nq" rows="3">${esc(n?.quote)}</textarea>
     <label>Your thoughts</label><textarea id="nt" rows="3">${esc(n?.thought)}</textarea>
     <label>Page</label><input id="np" value="${esc(n?.page)}">
-    <div class="row" style="margin-top:16px">${n?'<button class="btn r" id="d">Delete</button>':'<button class="btn" id="c">Cancel</button>'}<button class="btn y" id="s">Save</button></div>`,()=>{
+    ${n&&(n.quote||n.thought)?`<button class="btn" id="nshare" style="margin-top:14px">Share as a card</button>`:''}
+    <div class="row" style="margin-top:${n&&(n.quote||n.thought)?8:16}px">${n?'<button class="btn r" id="d">Delete</button>':'<button class="btn" id="c">Cancel</button>'}<button class="btn y" id="s">Save</button></div>`,()=>{
+    if($('#nshare'))$('#nshare').onclick=()=>{const o={bookId:$('#nb').value,quote:$('#nq').value.trim(),thought:$('#nt').value.trim(),page:$('#np').value.trim()};if(o.quote||o.thought){Object.assign(n,o);save()}shareQuote(n)};
     $('#s').onclick=()=>{const o={bookId:$('#nb').value,quote:$('#nq').value.trim(),thought:$('#nt').value.trim(),page:$('#np').value.trim()};if(!o.quote&&!o.thought)return;
       if(n)Object.assign(n,o);else S.notes.push({id:uid(),date:today(),...o});save();closeModal();render()};
     loadTess().catch(()=>{});   // fetch the reader now, so it is ready when the photo comes back
@@ -1953,7 +1960,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;toast('Installed')})
 // the visible page height (not the keyboard-shrunk one), so the tab bar sits on the real bottom edge
 (()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
   fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
-const APP_VERSION='10 Dec 2026 · 20';   // shown in Profile, so you can tell which version a phone has
+const APP_VERSION='10 Dec 2026 · 21';   // shown in Profile, so you can tell which version a phone has
 if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
@@ -2207,6 +2214,7 @@ function repaintPage(){const v=$('#view'),y=v.scrollTop;vPage();v.scrollTop=y}
 function vPage(){
   if(page.type==='book'){const b=book(page.id);if(!b){page=null;return render()}return vBook(b)}
   if(page.type==='theme')return vTheme();
+  if(page.type==='wish')return vWish();
   if(page.type==='author'||page.type==='subject')return vDiscover();
   return vNotes();
 }
@@ -2379,7 +2387,7 @@ function vBook(b){
       <button class="nbitem" id="allnb" style="margin-top:18px;display:flex;justify-content:space-between"><span>All your notebooks</span><span>›</span></button>`;
   else body=`<div class="sec">About</div><p id="bdesc" data-id="${b.id}" class="binfo">${esc(b.desc||(b.meta?'No description found.':'Loading details…'))}</p>
       ${(b.subjects||[]).length?`<div class="sec">Genres</div><div class="tags">${b.subjects.map(t=>`<button class="tag" data-sj="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''}
-      <div class="sec">Details</div><div class="rcard">${[['Author',b.author],['First published',b.year],['Publisher',b.publisher],['Available in',(b.lang||[]).slice(0,5).map(langName).join(', ')+((b.lang||[]).length>5?` and ${b.lang.length-5} more`:'')],['Pages',b.pages],['Community rating',b.ratingAvg?'★ '+b.ratingAvg+' / 5':''],['ISBN',b.isbn],['Added',b.added],['Finished',b.finished]].filter(x=>x[1]).map(([l,x])=>`<div class="rrow"><b>${l}</b><span class="muted" style="text-align:right">${esc(x)}</span></div>`).join('')}</div>
+      <div class="sec">Details</div><div class="rcard">${[['Author',b.author],['First published',b.year],['Publisher',b.publisher],['Available in',(b.lang||[]).slice(0,5).map(langName).join(', ')+((b.lang||[]).length>5?` and ${b.lang.length-5} more`:'')],['Pages',b.pages],['Community rating',b.ratingAvg?'★ '+b.ratingAvg+' / 5':''],['ISBN',b.isbn],['Added',b.added],['Finished',b.finished],['Bought',b.bought?[b.bought.date,b.bought.price?money(b.bought.price):''].filter(Boolean).join(' · '):'']].filter(x=>x[1]).map(([l,x])=>`<div class="rrow"><b>${l}</b><span class="muted" style="text-align:right">${esc(x)}</span></div>`).join('')}</div>
       ${b.author?`<button class="nbitem" id="moreau" style="margin-top:12px;display:flex;justify-content:space-between"><span>More by ${esc(b.author.split(',')[0])}</span><span>›</span></button>`:''}`;
   const v=$('#view');
   v.innerHTML=`<div class="phead"><button class="back" id="pb" aria-label="Back">‹</button><span></span><button class="back" id="pm" aria-label="Edit details">⋯</button></div>
@@ -2389,13 +2397,14 @@ function vBook(b){
     <div class="bp-stats"><div><b>${bookStreak(b)}</b><span>days in a row</span></div><div><b>${mins>=60?Math.floor(mins/60)+'h '+mins%60+'m':mins+'m'}</b><span>with this book</span></div><div><b>${ss.length}</b><span>sessions</span></div></div>
     <div class="bp-q">${BQUOTES[hash(b.title)%BQUOTES.length]}</div>
     <button class="btn y" id="bgo">${S.timer&&S.timer.bookId===b.id?'Session running':'Start session'}</button>
-    <button class="btn" id="blog" style="margin-top:8px">Log pages</button>${b.status==='finished'?`<button class="btn" id="bre" style="margin-top:8px">↻ Read again</button>`:''}
+    <button class="btn" id="blog" style="margin-top:8px">Log pages</button>${b.status!=='finished'||b.wish?`<button class="btn" id="bwish" style="margin-top:8px">${b.wish?'✓ On your wishlist'+(+b.wish.price>0?' · '+money(b.wish.price):''):'+ Add to wishlist'}</button>`:''}${b.status==='finished'?`<button class="btn" id="bre" style="margin-top:8px">↻ Read again</button>`:''}
     <div class="seg" style="margin-top:16px">${tabs.map(([k,l])=>`<button data-sub="${k}" class="${sub===k?'on':''}">${l}</button>`).join('')}</div>${body}`;
   $('#pb').onclick=()=>{page=page.prev||null;render()};
   $('#pm').onclick=()=>detailsModal(b);
   if($('#bau'))$('#bau').onclick=()=>openAuthor(b.author.split(',')[0].trim(),b.authorKey);
   $('#bgo').onclick=()=>{if(b.status!=='reading')setStatus(b,'reading');S.currentId=b.id;save();timerModal(b)};
   $('#blog').onclick=()=>logModal(b);
+  if($('#bwish'))$('#bwish').onclick=()=>{if(b.wish){page={type:'wish',prev:page};render()}else{toggleWish(b);repaintPage()}};
   if($('#bre'))$('#bre').onclick=()=>{startReread(b);save();toast(`Started your ${nth(b.reads.length+1)} read. Your earlier read is kept in Your reads.`);repaintPage()};
   v.querySelectorAll('[data-rd]').forEach(x=>x.onclick=()=>{if(confirm('Remove this past read from the history?')){b.reads.splice(+x.dataset.rd,1);if(!b.reads.length)delete b.reads;save();repaintPage()}});
   v.querySelectorAll('[data-st]').forEach(x=>x.onclick=()=>{
@@ -2436,7 +2445,8 @@ function vProfile(){
     <div class="pstats"><div><b>${S.books.filter(b=>b.status==='finished').length}</b><span>Books read</span></div><div><b>${finishedThisYear().length}</b><span>This year</span></div><div><b>${streak()}</b><span>Day streak</span></div><div><b>${S.notes.length}</b><span>Notes</span></div></div>
     <div class="row" style="margin-bottom:14px"><button class="btn" id="pedit">${ic(PEN_I)} Edit profile</button><button class="btn" id="pth">${ic(PAL_I)} Theme · ${esc((APP_THEMES[S.theme]||APP_THEMES.classic)[0])}</button></div>`);
   $('#pth').onclick=()=>{page={type:'theme'};render()};
-  $('#view .row').insertAdjacentHTML('afterend',badgesHTML());
+  $('#view .row').insertAdjacentHTML('afterend',`<button class="nbitem" id="pwish" style="display:flex;justify-content:space-between;margin:-4px 0 14px"><span>Wishlist · ${wishBooks().length} book${wishBooks().length===1?'':'s'} to buy</span><span>›</span></button>`+badgesHTML());
+  $('#pwish').onclick=()=>{page={type:'wish',prev:null};render()};
   $('#view').querySelectorAll('[data-bdg]').forEach(x=>x.onclick=()=>badgeModal(x.dataset.bdg));
   $('#pav').onclick=pickAvatar;
   $('#pedit').onclick=()=>openModal(`<h2>Edit profile</h2>
@@ -2589,27 +2599,7 @@ async function monthCardCanvas(m,withCovers){
   x.textAlign='center';x.fillStyle=muted;x.font='italic 30px Georgia,serif';x.fillText('Book Shelf',W/2,H-40);
   return c;
 }
-function shareMonthWrap(m){
-  openModal(`<h2 class="center serif">Share your wrap</h2><div class="shprev" id="mwprev"><span class="muted">Drawing your card…</span></div>
-    <div class="row"><button class="btn" id="mwc">Close</button><button class="btn y" id="mws" disabled>Save image</button></div>`,async()=>{
-    $('#mwc').onclick=closeModal;
-    let blob=null;
-    // covers from other sites can block saving the picture; then the card is drawn with coloured blocks instead
-    for(const covers of [true,false]){
-      try{const c=await monthCardCanvas(m,covers);blob=await new Promise((res,rej)=>{try{c.toBlob(b=>b?res(b):rej(new Error('blank')),'image/png')}catch(e){rej(e)}});break}catch(e){blob=null}
-    }
-    if(!$('#mwprev'))return;
-    if(!blob){$('#mwprev').innerHTML='<span class="muted">Could not draw the card.</span>';return}
-    const im=new Image();im.src=URL.createObjectURL(blob);$('#mwprev').innerHTML='';$('#mwprev').appendChild(im);$('#mws').disabled=false;
-    const name=`reading-wrap-${m}.png`;
-    $('#mws').onclick=async()=>{
-      const file=new File([blob],name,{type:'image/png'});
-      if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'My reading wrap'});return}catch(e){if(e.name==='AbortError')return}}
-      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
-      setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Wrap saved as an image');
-    };
-  });
-}
+function shareMonthWrap(m){shareCard({heading:'Share your wrap',name:`reading-wrap-${m}.png`,shareTitle:'My reading wrap',draw:(st,cv)=>monthCardCanvas(m,cv)})}
 
 /* ---------- badges: earned from what you read; Profile shows them all ---------- */
 const BADGE_I={book:'M4 5h7v15H4zM13 5h7v15h-7z',stack:'M4 18h16M5 14h14M6 10h12M8 6h8',flame:'M12 3c1 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3-1-3 0-6 1-9z',
@@ -2779,6 +2769,136 @@ function scanBarcode(){
       setTimeout(loop,180)};
     loop();
   })();
+}
+
+
+/* ---------- share cards: preview a drawn picture, then share or save it ---------- */
+// styles: [[key,label],...] or none; draw(style,withCovers) returns a canvas
+function shareCard({heading,name,shareTitle,styles,draw}){
+  let style=styles?styles[0][0]:'',run=0,blob=null;
+  openModal(`<h2 class="center serif">${esc(heading)}</h2>
+    ${styles?`<div class="fchips" style="justify-content:center">${styles.map(([k,l])=>`<button class="fchip2" data-cs="${k}">${esc(l)}</button>`).join('')}</div>`:''}
+    <div class="shprev" id="csprev"><span class="muted">Drawing your card…</span></div>
+    <div class="row"><button class="btn" id="csc">Close</button><button class="btn y" id="css" disabled>Save image</button></div>`,()=>{
+    $('#csc').onclick=closeModal;
+    const paint=async()=>{
+      const my=++run;blob=null;$('#css').disabled=true;
+      $('#modal').querySelectorAll('[data-cs]').forEach(x=>x.classList.toggle('on',x.dataset.cs===style));
+      let b=null;
+      // pictures from other sites can block saving; then it is drawn again without them
+      for(const covers of [true,false]){
+        try{const c=await draw(style,covers);b=await new Promise((res,rej)=>{try{c.toBlob(x=>x?res(x):rej(new Error('blank')),'image/png')}catch(e){rej(e)}});break}catch(e){b=null}
+      }
+      if(my!==run||!$('#csprev'))return;
+      if(!b){$('#csprev').innerHTML='<span class="muted">Could not draw the card.</span>';return}
+      blob=b;const im=new Image();im.src=URL.createObjectURL(b);$('#csprev').innerHTML='';$('#csprev').appendChild(im);$('#css').disabled=false;
+    };
+    $('#modal').querySelectorAll('[data-cs]').forEach(x=>x.onclick=()=>{if(style!==x.dataset.cs){style=x.dataset.cs;paint()}});
+    $('#css').onclick=async()=>{
+      if(!blob)return;const file=new File([blob],name,{type:'image/png'});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:shareTitle});return}catch(e){if(e.name==='AbortError')return}}
+      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Saved as an image');
+    };
+    paint();
+  });
+}
+// splits text into lines that fit a width; keeps the line breaks you typed
+function wrapText(x,text,maxW){
+  const out=[];
+  String(text).split(/\n+/).forEach(par=>{let cur='';
+    par.split(/\s+/).filter(Boolean).forEach(w=>{
+      while(x.measureText(w).width>maxW&&w.length>1){let k=w.length;while(k>1&&x.measureText(w.slice(0,k)+'-').width>maxW)k--;if(cur){out.push(cur);cur=''}out.push(w.slice(0,k)+'-');w=w.slice(k)}
+      const t=cur?cur+' '+w:w;if(x.measureText(t).width>maxW&&cur){out.push(cur);cur=w}else cur=t});
+    if(cur)out.push(cur)});
+  return out;
+}
+const rr=(x,X,Y,w,h,r)=>{x.beginPath();if(x.roundRect)x.roundRect(X,Y,w,h,r);else x.rect(X,Y,w,h)};
+
+/* ---------- quote cards ---------- */
+const QSTYLES=[['theme','Theme'],['cover','Cover'],['paper','Paper']];
+async function quoteCanvas(n,style,withCovers){
+  const b=book(n.bookId)||{title:'',author:''},t=APP_THEMES[S.theme]||APP_THEMES.classic;
+  const W=1080,H=1920,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const im=withCovers&&b.cover?await loadImg(b.cover):null,base=b.rgb?`rgb(${b.rgb.join(',')})`:pal(b.title||'x');
+  let fg,muted,accent;
+  if(style==='paper'){
+    x.fillStyle='#f3ead8';x.fillRect(0,0,W,H);x.strokeStyle='#d9c9a8';x.lineWidth=2;for(let y=260;y<H-160;y+=64){x.beginPath();x.moveTo(90,y);x.lineTo(W-90,y);x.stroke()}
+    x.strokeStyle='#c98a8a';x.beginPath();x.moveTo(150,120);x.lineTo(150,H-120);x.stroke();
+    fg='#3a2a1c';muted='#7a6248';accent='#a3423c';
+  }else if(style==='cover'){
+    // the cover, blurred, fills the card: a small copy is blurred by hand (works on every browser), then stretched
+    const SW=108,SH=192,s=document.createElement('canvas');s.width=SW;s.height=SH;const sx=s.getContext('2d');
+    if(im){const k=Math.max(SW/im.width,SH/im.height);sx.drawImage(im,(SW-im.width*k)/2,(SH-im.height*k)/2,im.width*k,im.height*k)}else{sx.fillStyle=base;sx.fillRect(0,0,SW,SH)}
+    try{const id=sx.getImageData(0,0,SW,SH),d=id.data,R=7,line=new Float32Array(Math.max(SW,SH));
+      // box blur along one line of n pixels: pixel k sits at d[(first+k*stride)*4+ch]
+      const blur=(first,stride,n)=>{for(let ch=0;ch<3;ch++){const px=k=>d[(first+Math.min(n-1,Math.max(0,k))*stride)*4+ch];let acc=0;
+        for(let k=-R;k<=R;k++)acc+=px(k);for(let k=0;k<n;k++){line[k]=acc/(2*R+1);acc+=px(k+R+1)-px(k-R)}
+        for(let k=0;k<n;k++)d[(first+k*stride)*4+ch]=line[k]}};
+      for(let p=0;p<3;p++){for(let y=0;y<SH;y++)blur(y*SW,1,SW);for(let c=0;c<SW;c++)blur(c,SW,SH)}
+      sx.putImageData(id,0,0)}catch(e){}
+    x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(s,0,0,W,H);
+    const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'rgba(0,0,0,.35)');g.addColorStop(1,'rgba(0,0,0,.65)');x.fillStyle=g;x.fillRect(0,0,W,H);
+    fg='#ffffff';muted='rgba(255,255,255,.75)';accent='#ffffff';
+  }else{
+    const [, ,bg,card,card2,f,m,line,a]=t;const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,card2);g.addColorStop(1,bg);x.fillStyle=g;x.fillRect(0,0,W,H);
+    fg=f;muted=m;accent=a;
+  }
+  // cover at the top
+  const cw=230,ch=345,cx=(W-cw)/2,cy=150;
+  x.save();x.shadowColor='rgba(0,0,0,.45)';x.shadowBlur=36;x.shadowOffsetY=14;x.fillStyle=base;x.fillRect(cx,cy,cw,ch);x.restore();
+  if(im){const k=Math.max(cw/im.width,ch/im.height),w=im.width*k,h=im.height*k;x.save();x.beginPath();x.rect(cx,cy,cw,ch);x.clip();x.drawImage(im,cx+(cw-w)/2,cy+(ch-h)/2,w,h);x.restore()}
+  else{x.fillStyle='rgba(255,255,255,.92)';x.textAlign='center';x.font='bold 30px Georgia,serif';wrapText(x,b.title,cw-30).slice(0,6).forEach((l,i)=>x.fillText(l,W/2,cy+60+i*38))}
+  // the quote, as big as fits
+  const text=(n.quote||n.thought||'').trim(),maxW=W-220,top=cy+ch+150,bottom=H-330;let size=76,lines,lh;
+  for(;size>=34;size-=2){x.font=`italic ${size}px Georgia,serif`;lines=wrapText(x,text,maxW);lh=size*1.35;if(lines.length*lh<=bottom-top)break}
+  if(lines.length*lh>bottom-top){const k=Math.floor((bottom-top)/lh);lines=lines.slice(0,k);lines[k-1]=lines[k-1].replace(/\s*\S*$/,'')+'…'}
+  const blockH=lines.length*lh,y0=top+Math.max(0,(bottom-top-blockH)/2);
+  x.fillStyle=accent;x.globalAlpha=.9;x.font='bold 200px Georgia,serif';x.textAlign='center';x.fillText('“',W/2,y0-10);x.globalAlpha=1;
+  x.fillStyle=fg;x.font=`italic ${size}px Georgia,serif`;lines.forEach((l,i)=>x.fillText(l,W/2,y0+size+i*lh));
+  // who said it
+  let y=Math.min(H-250,y0+blockH+110);
+  x.fillStyle=accent;x.fillRect(W/2-40,y-50,80,4);
+  x.fillStyle=fg;x.font='bold 44px Georgia,serif';x.fillText(b.title,W/2,y+10,W-160);
+  x.fillStyle=muted;x.font='34px Georgia,serif';x.fillText([b.author,n.page?'p. '+n.page:''].filter(Boolean).join(' · '),W/2,y+62,W-160);
+  x.fillStyle=muted;x.font='italic 30px Georgia,serif';x.fillText('Book Shelf',W/2,H-60);
+  return c;
+}
+function shareQuote(n){
+  const b=book(n.bookId);
+  shareCard({heading:'Share this quote',name:`quote-${(b?b.title:'book').toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40)}.png`,shareTitle:b?b.title:'Quote',styles:QSTYLES,draw:(st,cv)=>quoteCanvas(n,st,cv)});
+}
+
+/* ---------- wishlist: books to buy, with the price you saw ---------- */
+const CUR={'₹':[['Amazon','https://www.amazon.in/s?k='],['Flipkart','https://www.flipkart.com/search?q=']],'$':[['Amazon','https://www.amazon.com/s?k=']],'£':[['Amazon','https://www.amazon.co.uk/s?k=']],'€':[['Amazon','https://www.amazon.de/s?k=']]};
+let wishSort='added';
+const wishBooks=()=>S.books.filter(b=>b.wish);
+const money=v=>(S.cur||'₹')+' '+(+v).toLocaleString('en',{maximumFractionDigits:2});
+function toggleWish(b){if(b.wish){delete b.wish;toast('Removed from your wishlist')}else{b.wish={price:'',added:today()};toast('Added to your wishlist')}save()}
+function vWish(){
+  const cur=S.cur||'₹',ws=wishBooks(),priced=ws.filter(b=>+b.wish.price>0),total=priced.reduce((a,b)=>a+(+b.wish.price),0);
+  const sorted=ws.slice().sort(wishSort==='low'?(a,c)=>(+a.wish.price||1e12)-(+c.wish.price||1e12):wishSort==='high'?(a,c)=>(+c.wish.price||0)-(+a.wish.price||0):(a,c)=>(c.wish.added||'').localeCompare(a.wish.added||''));
+  const q=b=>encodeURIComponent(b.isbn||[b.title,b.author.split(',')[0]].filter(Boolean).join(' '));
+  const v=$('#view');
+  v.innerHTML=`<div class="phead"><button class="back" id="pb" aria-label="Back">‹</button><h1 class="title">Wishlist</h1><span></span></div>
+    <div class="tiles"><div class="tile"><b>${ws.length}</b><span>book${ws.length===1?'':'s'} to buy</span></div><div class="tile"><b style="font-size:${total>=1e5?17:20}px">${priced.length?money(total):'–'}</b><span>total${priced.length<ws.length&&priced.length?` (${priced.length} priced)`:''}</span></div></div>
+    <div class="srow2" style="margin:12px 0"><div class="fchips" style="margin:0">${[['added','Newest'],['low','Cheapest'],['high','Priciest']].map(([k,l])=>`<button class="fchip2${wishSort===k?' on':''}" data-ws="${k}">${l}</button>`).join('')}</div>
+      <select id="wcur" aria-label="Currency" style="width:64px;flex:none;margin:0">${Object.keys(CUR).map(k=>`<option${k===cur?' selected':''}>${k}</option>`).join('')}</select></div>
+    ${ws.length?sorted.map(b=>`<div class="witem" data-id="${b.id}"><div class="wc" data-open="${b.id}">${coverHTML(b)}</div><div class="wb">
+      <b data-open="${b.id}">${esc(b.title)}</b><span>${esc(b.author||'')}</span>
+      <div class="wprice"><em>${cur}</em><input type="number" inputmode="decimal" min="0" step="any" placeholder="Price" data-wp="${b.id}" value="${esc(b.wish.price)}"></div>
+      <div class="wact">${CUR[cur].map(([n,u])=>`<a class="fchip2" href="${u}${q(b)}" target="_blank" rel="noopener">${n}</a>`).join('')}<button class="fchip2" data-wb="${b.id}">Bought it</button><button class="fchip2" data-wx="${b.id}" aria-label="Remove from wishlist">✕</button></div></div></div>`).join(''):
+      `<div class="empty"><p>Books you want to buy go here.<br>Open any book and tap “Add to wishlist”, or find one below.</p></div>`}
+    <button class="btn y" id="wadd" style="margin-top:14px">+ Find a book to add</button>`;
+  $('#pb').onclick=()=>{page=page.prev||null;render()};
+  $('#wadd').onclick=()=>addBook();
+  $('#wcur').onchange=e=>{S.cur=e.target.value;save();vWish()};
+  v.querySelectorAll('[data-ws]').forEach(x=>x.onclick=()=>{wishSort=x.dataset.ws;vWish()});
+  v.querySelectorAll('[data-open]').forEach(x=>x.onclick=()=>openBookPage(book(x.dataset.open)));
+  v.querySelectorAll('[data-wp]').forEach(x=>x.onchange=()=>{const b=book(x.dataset.wp),n=parseFloat(x.value);b.wish.price=n>0?Math.round(n*100)/100:'';save();vWish()});
+  v.querySelectorAll('[data-wx]').forEach(x=>x.onclick=()=>{toggleWish(book(x.dataset.wx));vWish()});
+  v.querySelectorAll('[data-wb]').forEach(x=>x.onclick=()=>{const b=book(x.dataset.wb);b.bought={date:today(),price:b.wish.price||''};delete b.wish;save();
+    toast(`Bought ${b.title}${b.bought.price?' for '+money(b.bought.price):''}. Enjoy it!`);vWish()});
 }
 
 /* boot */
