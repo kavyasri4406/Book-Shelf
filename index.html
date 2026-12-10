@@ -1100,11 +1100,16 @@ function bindColourPicker(root,b,after){
 }
 // cherry-blossom petals drifting down: over the bookcase (Sakura shelf themes, Layout → Petals) or the whole app (Sakura app themes)
 const PETAL_COLS=['#ffd1dc','#f7b6c8','#fbe3ea','#f29bb5','#fff4f7'];
-// one sakura petal: rounded sides, a notch at its outer tip, a deeper pink at its base
+// one sakura petal: a long oval, narrow at its base, widest near the tip, with only a small notch there (not a heart)
 function drawPetal(x,r,col,o){
   x.globalAlpha=o;x.fillStyle=col;x.beginPath();
-  x.moveTo(0,r*.72);x.bezierCurveTo(-r*.95,r*.25,-r*.8,-r*.72,-r*.2,-r*.82);x.lineTo(0,-r*.56);x.lineTo(r*.2,-r*.82);x.bezierCurveTo(r*.8,-r*.72,r*.95,r*.25,0,r*.72);x.fill();
-  x.globalAlpha=o*.45;x.fillStyle='#e0718f';x.beginPath();x.ellipse(0,r*.45,r*.17,r*.26,0,0,6.3);x.fill();
+  x.moveTo(0,r);
+  x.bezierCurveTo(-r*.22,r*.92,-r*.58,r*.25,-r*.52,-r*.45);
+  x.bezierCurveTo(-r*.47,-r*.82,-r*.22,-r*.98,-r*.09,-r*.94);
+  x.lineTo(0,-r*.84);x.lineTo(r*.09,-r*.94);
+  x.bezierCurveTo(r*.22,-r*.98,r*.47,-r*.82,r*.52,-r*.45);
+  x.bezierCurveTo(r*.58,r*.25,r*.22,r*.92,0,r);x.fill();
+  x.globalAlpha=o*.4;x.fillStyle='#e0718f';x.beginPath();x.ellipse(0,r*.68,r*.1,r*.22,0,0,6.3);x.fill();
 }
 function petalLoop(cv,alive,opts={}){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -1790,7 +1795,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;toast('Installed')})
 // the visible page height (not the keyboard-shrunk one), so the tab bar sits on the real bottom edge
 (()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
   fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
-const APP_VERSION='10 Dec 2026 · 15';   // shown in Profile, so you can tell which version a phone has
+const APP_VERSION='10 Dec 2026 · 16';   // shown in Profile, so you can tell which version a phone has
 if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
