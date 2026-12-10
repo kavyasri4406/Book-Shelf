@@ -228,6 +228,20 @@
   .goal{display:flex;gap:14px;align-items:center;background:var(--card);border-radius:16px;padding:14px;margin:14px 0}
   .goal svg{width:76px;height:76px;flex:none}.goal b{display:block;font-size:17px}.goal span{display:block;font-size:12px;color:var(--muted);margin:2px 0 8px}
   .wraph{text-align:center;margin:12px 0 4px}.wraph b{display:block;font:800 64px/1 Georgia,serif;background:linear-gradient(#ffe08a,#ff7a1a);-webkit-background-clip:text;background-clip:text;color:transparent}.wraph span{font:italic 16px Georgia,serif;color:var(--muted)}
+  .mwnav{display:flex;align-items:center;justify-content:space-between;margin:6px 0 4px}
+  .hpick{text-align:center}.hpick b{display:block;font:700 17px Georgia,serif}.hpick span{font-size:12px;color:var(--muted)}
+  .bgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+  .bdg{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:var(--muted);cursor:pointer;padding:4px 0}.bdg b{font:600 10.5px/1.2 Georgia,serif;text-align:center}.bdg.on{color:var(--fg)}
+  .medal{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--card2);color:var(--muted);border:2px dashed var(--line);opacity:.7}
+  .medal svg{width:26px;height:26px}.medal.big{width:86px;height:86px;margin:0 auto}.medal.big svg{width:42px;height:42px}
+  .medal.on{opacity:1;border:2px solid #fff6;color:#4a2a00;background:radial-gradient(circle at 35% 30%,#fff3b8,#f2c14e 45%,#c9862a);box-shadow:0 4px 14px #c9862a66,inset 0 -3px 6px #8a5a1060}
+  .scanstage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden}
+  .scanstage video{width:100%;height:100%;object-fit:cover}
+  .scanbox{position:absolute;left:10%;right:10%;top:36%;height:28%;border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 2000px #0008}
+  .scanbox i{position:absolute;left:6%;right:6%;top:50%;height:2px;background:#ff4d5e;box-shadow:0 0 10px #ff4d5e;animation:scanln 1.6s ease-in-out infinite alternate}
+  @keyframes scanln{from{top:15%}to{top:85%}}
+  .scanmsg{position:absolute;left:12px;right:12px;bottom:14px;text-align:center;color:#fff;font-size:13px;text-shadow:0 1px 3px #000}
+  .scantype{display:flex;gap:8px;padding:10px 14px 18px;background:#111}.scantype input{flex:1}
   .wcard{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:14px;padding:12px;margin-top:10px}
   .wcard span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}.wcard b{display:block;font:700 16px Georgia,serif}.wcard i{font-style:normal;color:var(--yellow);font-size:13px}
   .wcard .rst{display:inline;color:var(--yellow);font-size:14px;text-transform:none;letter-spacing:1px}.wcard .rst i{color:#4a4a50}
@@ -407,7 +421,7 @@ const SHARE_ID=new URLSearchParams(location.search).get('shelf'), VIEW=!!SHARE_I
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 S=S||{books:[],sessions:[],notes:[],currentId:null,timer:null};
-const save=()=>{if(VIEW)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(!auth)toast('Browser storage is full, so that change was not saved')}queuePush()};
+const save=()=>{if(VIEW)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(!auth)toast('Browser storage is full, so that change was not saved')}queuePush();checkBadges()};
 let page=null, notePreset=null, tab='home', libFilter='all', libView='shelf', statView='streak', calM=new Date(), noteFilter='all';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -646,6 +660,7 @@ function addBook(){
   let lang=S.searchLang||'',q='',typed='',offset=0,items=[],total=0,auths=[],sug='';
   openModal(`<h2>Add a book</h2>
     <div class="row"><input id="q" placeholder="Title, author or ISBN" enterkeyhint="search"><button class="btn y sm" id="go">Search</button></div>
+    <button class="btn" id="scanbc" style="margin:8px 0 4px">${ic(BARCODE_I)} Scan a barcode</button>
     <div class="srow2"><select id="ql" aria-label="Language">${langOptions(lang)}</select><span id="qn" class="muted"></span></div>
     <div id="res"></div><button class="btn" id="more" style="margin-top:10px;display:none">Show more books</button>
     <details style="margin-top:14px"><summary class="muted" style="cursor:pointer">Add manually</summary>
@@ -673,6 +688,7 @@ function addBook(){
       const r=await searchBooks(q,lang,offset);if(!$('#res'))return;
       items=more?items.concat(r.items):r.items;total=more?total:r.total;if(!more){auths=r.authors||[];sug=r.suggest||'';if(sug)q=sug}$('#more').textContent='Show more books';paint();
     };
+    $('#scanbc').onclick=()=>{closeModal();scanBarcode()};
     $('#go').onclick=()=>run(false);$('#q').onkeydown=e=>{if(e.key==='Enter')run(false)};
     $('#ql').onchange=e=>{lang=S.searchLang=e.target.value;save();if(q)run(false)};
     $('#more').onclick=()=>run(true);
@@ -1666,7 +1682,7 @@ async function loadDemo(){
 
 /* ---------- icons used by the features below ---------- */
 const DICE='M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01';
-const CAM='M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z';
+const CAM='M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', BARCODE_I='M4 5v14M7 5v14M10 5v14M14 5v14M16 5v14M20 5v14M3 4h2M3 20h2M19 4h2M19 20h2';
 const IMG='M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4M15.5 8.5h.01';
 const LINK='M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1';
 const DL='M12 4v11M7 10l5 5 5-5M5 20h14';
@@ -1691,6 +1707,11 @@ function goalModal(){
   });
 }
 function sWrap(){
+  $('#sv').innerHTML='<div class="fchips" style="justify-content:center"><button class="fchip2" data-wm="month">This month</button><button class="fchip2" data-wm="year">This year</button></div><div id="wv"></div>';
+  $('#sv').querySelectorAll('[data-wm]').forEach(b=>{b.classList.toggle('on',b.dataset.wm===wrapMode);b.onclick=()=>{wrapMode=b.dataset.wm;sWrap()}});
+  wrapMode==='month'?sMonthWrap():sYearWrap();
+}
+function sYearWrap(){
   const y=String(new Date().getFullYear());
   const fin=allFinishes().filter(f=>f.date.startsWith(y)).map(f=>f.b);
   const ss=S.sessions.filter(s=>s.date.startsWith(y));
@@ -1702,7 +1723,7 @@ function sWrap(){
   const fav=fin.filter(b=>b.rating).sort((a,b)=>b.rating-a.rating)[0];
   const longest=fin.filter(b=>b.pages).sort((a,b)=>b.pages-a.pages)[0];
   const card=(b,label,extra)=>`<div class="wcard">${b?`<div style="width:56px;flex:none">${coverHTML(b)}</div>`:''}<div><span>${label}</span><b>${esc(b?b.title:extra[0])}</b><i>${extra[b?0:1]}</i></div></div>`;
-  $('#sv').innerHTML=`<div class="wraph"><span>Your</span><b>${y}</b><span>in books</span></div>
+  $('#wv').innerHTML=`<div class="wraph"><span>Your</span><b>${y}</b><span>in books</span></div>
     <div class="tiles">
       <div class="tile"><b>${fin.length}</b><span>books finished${S.goal?` of ${S.goal}`:''}</span></div>
       <div class="tile"><b>${pages.toLocaleString()}</b><span>pages read</span></div>
@@ -1761,17 +1782,34 @@ function upNextModal(b){
     $('#uc').onclick=closeModal;
   });
 }
-function spinModal(){
-  const want=S.books.filter(b=>b.status==='want'), pool=want.filter(b=>!(S.upNext||[]).includes(b.id));
-  if(!pool.length){toast(want.length?'Every book you want to read is already queued':'Add some books to “Want to read” first');return}
+function spinModal(mood){
+  if(mood)spinMood=mood;
+  const want=S.books.filter(b=>b.status==='want'), base=want.filter(b=>!(S.upNext||[]).includes(b.id));
+  if(!base.length){toast(want.length?'Every book you want to read is already queued':'Add some books to “Want to read” first');return}
+  const M=MOODS.find(x=>x[0]===spinMood)||MOODS[0],pool=base.filter(b=>{try{return M[2](b)}catch(e){return false}});
+  const chips=`<div class="fchips" style="flex-wrap:wrap;justify-content:center">${MOODS.map(([k,l])=>`<button class="fchip2${k===M[0]?' on':''}" data-mood="${k}">${esc(l)}</button>`).join('')}</div>`;
+  const bindMoods=()=>$('#modal').querySelectorAll('[data-mood]').forEach(x=>x.onclick=()=>spinModal(x.dataset.mood));
+  // genres come from each book's details; fetch them for books that have none, then show the wheel again
+  const missing=base.filter(b=>!(b.subjects||[]).length&&!b.meta).slice(0,15);
+  if(M[0]!=='any'&&missing.length&&!spinModal.loading){
+    spinModal.loading=true;
+    openModal(`<h2 class="center serif">What should I read next?</h2>${chips}<div class="muted center" style="padding:30px 0">Looking at your books’ genres…</div>`,bindMoods);
+    Promise.race([Promise.all(missing.map(b=>loadMeta(b).catch(()=>{}))),new Promise(r=>setTimeout(r,7000))]).then(()=>{spinModal.loading=false;if($('#modal').classList.contains('show')&&$('#modal [data-mood]'))spinModal()});
+    return}
+  if(!pool.length){
+    openModal(`<h2 class="center serif">What should I read next?</h2>${chips}<div class="empty" style="padding:20px 0"><p>None of your ${base.length} “Want to read” book${base.length===1?'':'s'} look ${esc(M[1].toLowerCase())} yet.</p></div>
+      <div class="row"><button class="btn" id="sc">Close</button><button class="btn y" id="sany">Surprise me instead</button></div>`,()=>{bindMoods();$('#sc').onclick=closeModal;$('#sany').onclick=()=>spinModal('any')});
+    return}
   const c=pool.slice().sort(()=>Math.random()-.5).slice(0,12),n=c.length,a=360/n;
   const col=(b,i)=>b.rgb?`rgb(${b.rgb.join(',')})`:PAL[i%PAL.length];
   const bg=n===1?col(c[0],0):`conic-gradient(${c.map((b,i)=>`${col(b,i)} ${i*a}deg ${(i+1)*a}deg`).join(',')})`;
-  openModal(`<h2 class="center serif">Spin the wheel</h2><div class="muted center" style="font-size:12px;margin-bottom:12px">Picks one of your “Want to read” books</div>
+  openModal(`<h2 class="center serif">What should I read next?</h2><div class="muted center" style="font-size:12px;margin-bottom:10px">Pick a mood, then spin. It chooses from your “Want to read” books${M[0]==='any'?'':` that feel ${esc(M[1].toLowerCase())} (${n})`}.</div>
+    ${chips}
     <div class="wheelwrap"><div class="wptr"></div><div class="wheel" id="wh" style="background:${bg}">${c.map((b,i)=>`<span style="transform:rotate(${(i+.5)*a-90}deg) translateX(24px)">${esc(b.title.slice(0,20))}</span>`).join('')}</div><div class="whub"></div></div>
     <div id="spres" class="spres"></div>
     <div class="row" style="margin-top:12px"><button class="btn" id="sc">Close</button><button class="btn y" id="sg">Spin</button></div>`,()=>{
     let rot=0;const wh=$('#wh');
+    bindMoods();
     $('#sc').onclick=closeModal;
     $('#sg').onclick=()=>{
       $('#sg').disabled=true;$('#spres').innerHTML='';
@@ -1904,7 +1942,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;toast('Installed')})
 // the visible page height (not the keyboard-shrunk one), so the tab bar sits on the real bottom edge
 (()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
   fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
-const APP_VERSION='10 Dec 2026 · 17';   // shown in Profile, so you can tell which version a phone has
+const APP_VERSION='10 Dec 2026 · 18';   // shown in Profile, so you can tell which version a phone has
 if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
@@ -2192,6 +2230,7 @@ function vHome(){
     <div class="hcard"><div class="hrow"><span>Notebook</span><button class="lnk" id="hnb">All notebooks ›</button></div>
       <div class="hquote">${last?esc(last.quote||last.thought):'Your first quote, theory or note goes here…'}</div>
       <div class="hrow"><span>${lb?esc(lb.title):'Kept with its book and its page.'}</span><button class="btn sm y" id="hwn">Write a note</button></div></div>
+    <button class="hcard hpick" id="hnext"><b>What should I read next?</b><span>Pick a mood and spin the wheel</span></button>
     ${upNextHTML()}
     <button class="hcard wrapc" id="hwrap"><i>Wrap up</i><b>${now.toLocaleString('en',{month:'long'})} <em>so far</em></b></button>`;
   if(b){
@@ -2209,7 +2248,8 @@ function vHome(){
   $('#hgoal').onclick=goalModal;
   $('#hnb').onclick=()=>{page={type:'notes'};render()};
   $('#hwn').onclick=()=>noteModal();
-  $('#hwrap').onclick=()=>{tab='stats';statView='wrap';render()};
+  $('#hwrap').onclick=()=>{tab='stats';statView='wrap';wrapMode='month';wrapMonth='';render()};
+  $('#hnext').onclick=()=>spinModal();
   bindUpNext();
 }
 
@@ -2361,6 +2401,8 @@ function vProfile(){
     <div class="pstats"><div><b>${S.books.filter(b=>b.status==='finished').length}</b><span>Books read</span></div><div><b>${finishedThisYear().length}</b><span>This year</span></div><div><b>${streak()}</b><span>Day streak</span></div><div><b>${S.notes.length}</b><span>Notes</span></div></div>
     <div class="row" style="margin-bottom:14px"><button class="btn" id="pedit">${ic(PEN_I)} Edit profile</button><button class="btn" id="pth">${ic(PAL_I)} Theme · ${esc((APP_THEMES[S.theme]||APP_THEMES.classic)[0])}</button></div>`);
   $('#pth').onclick=()=>{page={type:'theme'};render()};
+  $('#view .row').insertAdjacentHTML('afterend',badgesHTML());
+  $('#view').querySelectorAll('[data-bdg]').forEach(x=>x.onclick=()=>badgeModal(x.dataset.bdg));
   $('#pedit').onclick=()=>openModal(`<h2>Edit profile</h2><label>Name shown in the app</label><input id="pn" maxlength="30" value="${esc(profileName())}">
     <div class="row" style="margin-top:16px"><button class="btn" id="c">Cancel</button><button class="btn y" id="s">Save</button></div>`,()=>{
     $('#c').onclick=closeModal;$('#s').onclick=()=>{const n=$('#pn').value.trim();if(!n)return;S.name=n;save();closeModal();render()}});
@@ -2415,6 +2457,288 @@ function exportShelfPNG(){
     };
     paint();
   });
+}
+
+/* ---------- genres: friendly names worked out from a book's subjects ---------- */
+const GENRES=[['Dark Romance',/dark romance|\bmafia\b|bully romance|\bcaptive\b|\bstalker\b|forbidden romance/],['Romance',/\bromance\b|love stor|\bromantic\b|\bfirst loves?\b/],
+  ['Fantasy',/\bfantasy\b|\bfae\b|\bfaerie|\bdragons?\b|\bmagic\b|\bwitch|\bvampires?\b|\bwerewol|\bwizards?\b|\bsorcer|\belves\b/],['Science Fiction',/science fiction|\bsci-fi\b|dystop|\butopias?\b|space opera|time travel|\brobots?\b|\baliens?\b|totalitarian|\bsurveillance\b|genetic engineering|astronaut/],
+  ['Thriller',/\bthrillers?\b|\bsuspense\b|psychological fiction/],['Mystery',/\bmyster|\bdetectives?\b|\bcrime\b|\bmurder|whodunit/],['Horror',/\bhorror\b|\bghosts?\b|\bhaunted\b|\bsupernatural\b|\boccult\b/],
+  ['Young Adult',/young adult|juvenile fiction|\bteens?\b|teenage|coming of age/],['Classics',/\bclassics?\b|english literature|19th century|literary classic/],['Historical',/historical fiction|historical novel|world war|historical romance/],['History',/\bhistory\b(?! and criticism)(?!, criticism)/],
+  ['Self-help',/self-help|self help|\bhabits?\b|personal development|\bsuccess\b|\bmotivation|productivity/],['Biography',/biograph|\bmemoirs?\b|autobiograph/],['Poetry',/\bpoetry\b|\bpoems\b/],
+  ['Mythology',/mytholog|\blegends?\b|\bepics?\b|\bfables?\b/],['Humour',/\bhumou?r\b|\bcomed|\bfunny\b/]];
+function genresOf(b){const t=((b.subjects||[]).join(' | ')+' | '+(b.tags||[]).join(' | ')).toLowerCase().replace(/science fiction (&|and) fantasy/g,'science fiction');if(!t.trim()||t===' | ')return [];
+  return GENRES.filter(([,re])=>re.test(t)).map(([n])=>n).filter((n,i,a)=>!(n==='Romance'&&a.includes('Dark Romance'))).slice(0,3)}
+function topGenre(books){const c={};books.forEach(b=>genresOf(b).forEach(g=>c[g]=(c[g]||0)+1));const t=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];return t?t[0]:''}
+
+/* ---------- monthly wrap: Stats → Wrap → Month, and a story-sized card to share ---------- */
+let wrapMode='month',wrapMonth='';
+const monthKey=d=>dkey(d).slice(0,7);
+const monthName=m=>new Date(+m.slice(0,4),+m.slice(5,7)-1,1).toLocaleString('en',{month:'long',year:'numeric'});
+const shiftMonth=(m,n)=>monthKey(new Date(+m.slice(0,4),+m.slice(5,7)-1+n,1));
+function monthStats(m){
+  const fin=allFinishes().filter(f=>f.date.startsWith(m)).map(f=>f.b);
+  const ss=S.sessions.filter(s=>String(s.date||'').startsWith(m));
+  const pages=ss.reduce((a,s)=>a+(s.pages||0),0),mins=ss.reduce((a,s)=>a+(s.minutes||0),0),days=[...new Set(ss.map(s=>s.date))];
+  const read=[...new Set(ss.map(s=>s.bookId))].map(book).filter(Boolean);
+  const seen=new Set(),books=fin.concat(read).filter(b=>!seen.has(b.id)&&seen.add(b.id));
+  const perDay={};ss.forEach(s=>perDay[s.date]=(perDay[s.date]||0)+(s.pages||0));
+  const best=Object.entries(perDay).sort((a,b)=>b[1]-a[1])[0];
+  return {m,fin,read,books,pages,mins,days:days.length,streak:days.length?bestStreak(days):0,genre:topGenre(fin.length?fin:read),
+    fav:fin.filter(b=>b.rating).sort((a,b)=>b.rating-a.rating)[0]||null,bestDay:best&&best[1]?{date:best[0],pages:best[1]}:null};
+}
+const hm=mins=>mins>=60?`${Math.floor(mins/60)}h ${mins%60}m`:`${mins}m`;
+function sMonthWrap(){
+  const now=monthKey(new Date());if(!wrapMonth||wrapMonth>now)wrapMonth=now;
+  const st=monthStats(wrapMonth),isNow=wrapMonth===now;
+  const fd=d=>new Date(d+'T12:00').toLocaleDateString('en',{day:'numeric',month:'short'});
+  $('#wv').innerHTML=`<div class="mwnav"><button class="back" id="mwp" aria-label="Previous month">‹</button><div class="wraph" style="margin:0"><span>Your</span><b style="font-size:40px">${esc(monthName(wrapMonth).split(' ')[0])}</b><span>${wrapMonth.slice(0,4)}${isNow?' · so far':''}</span></div><button class="back" id="mwn" aria-label="Next month"${isNow?' disabled style="opacity:.3"':''}>›</button></div>
+    ${st.books.length||st.pages?`<div class="tiles">
+      <div class="tile"><b>${st.fin.length}</b><span>book${st.fin.length===1?'':'s'} finished</span></div>
+      <div class="tile"><b>${st.pages.toLocaleString()}</b><span>pages read</span></div>
+      <div class="tile"><b>${hm(st.mins)}</b><span>spent reading</span></div>
+      <div class="tile"><b>${st.days}</b><span>reading day${st.days===1?'':'s'}</span></div>
+      <div class="tile"><b style="font-size:${st.genre&&st.genre.length>10?16:20}px">${esc(st.genre||'–')}</b><span>top genre</span></div>
+      <div class="tile"><b>${st.streak}</b><span>best streak (days)</span></div></div>
+      ${st.fav?`<div class="wcard"><div style="width:56px;flex:none">${coverHTML(st.fav)}</div><div><span>Favourite this month</span><b>${esc(st.fav.title)}</b><i>${rstars(st.fav.rating)}</i></div></div>`:''}
+      ${st.bestDay?`<div class="wcard"><div><span>Biggest reading day</span><b>${fd(st.bestDay.date)}</b><i>${st.bestDay.pages} pages</i></div></div>`:''}
+      ${st.fin.length?`<div class="muted" style="font-size:12px;margin:16px 0 8px">Finished this month</div><div class="wgrid">${st.fin.map(b=>`<div>${coverHTML(b)}</div>`).join('')}</div>`:''}
+      ${st.read.length?`<div class="muted" style="font-size:12px;margin:16px 0 8px">Read this month</div><div class="wgrid">${st.read.map(b=>`<div>${coverHTML(b)}</div>`).join('')}</div>`:''}
+      <button class="btn y" id="mwshare" style="margin-top:18px">Share your ${esc(monthName(wrapMonth).split(' ')[0])} wrap</button>`:
+      `<div class="empty"><p>${isNow?'Log some reading this month and your wrap fills up here.':'No reading was logged in this month.'}</p></div>`}`;
+  $('#mwp').onclick=()=>{wrapMonth=shiftMonth(wrapMonth,-1);sWrap()};
+  $('#mwn').onclick=()=>{if(!isNow){wrapMonth=shiftMonth(wrapMonth,1);sWrap()}};
+  if($('#mwshare'))$('#mwshare').onclick=()=>shareMonthWrap(wrapMonth);
+  // books without genre details yet: fetch them once, then show the month again with its top genre
+  const need=st.books.filter(b=>!(b.subjects||[]).length&&!b.meta).slice(0,12);
+  if(need.length)Promise.all(need.map(b=>loadMeta(b).catch(()=>{}))).then(()=>{if(tab==='stats'&&statView==='wrap'&&wrapMode==='month'&&!page&&$('#wv')&&need.some(b=>(b.subjects||[]).length))sWrap()});
+}
+// draws the month on a 1080×1920 story card in the app's theme colours
+async function monthCardCanvas(m,withCovers){
+  const st=monthStats(m),t=APP_THEMES[S.theme]||APP_THEMES.classic,[, ,bg,card,card2,fg,muted,line,accent,accentfg,gold]=t;
+  const W=1080,H=1920,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,card2);g.addColorStop(.55,bg);g.addColorStop(1,bg);x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.textAlign='center';x.fillStyle=muted;x.font='600 34px Georgia,serif';x.fillText('MY READING WRAP',W/2,150);
+  x.fillStyle=fg;x.font='bold 150px Georgia,serif';x.fillText(monthName(m).split(' ')[0],W/2,320,W-120);
+  x.fillStyle=accent;x.font='italic 52px Georgia,serif';x.fillText(m.slice(0,4)+(m===monthKey(new Date())?' · so far':''),W/2,400);
+  // covers
+  const show=(st.fin.length?st.fin:st.read).slice(0,6),cw=st.fin.length||st.read.length?(show.length>3?190:240):0,ch=Math.round(cw*1.5),gap=28;
+  if(show.length){
+    const perRow=show.length>3?3:show.length,rows=Math.ceil(show.length/perRow),top=480;
+    for(let i=0;i<show.length;i++){
+      const r=Math.floor(i/perRow),inRow=Math.min(perRow,show.length-r*perRow),col=i%perRow,rowW=inRow*cw+(inRow-1)*gap,bx=(W-rowW)/2+col*(cw+gap),by=top+r*(ch+gap),b=show[i];
+      x.save();x.shadowColor='rgba(0,0,0,.45)';x.shadowBlur=30;x.shadowOffsetY=12;x.fillStyle=b.rgb?`rgb(${b.rgb.join(',')})`:pal(b.title);x.fillRect(bx,by,cw,ch);x.restore();
+      const im=withCovers&&b.cover?await loadImg(b.cover):null;
+      if(im)x.drawImage(im,bx,by,cw,ch);
+      else{x.fillStyle='rgba(255,255,255,.92)';x.font='bold 26px Georgia,serif';x.textAlign='center';
+        const words=b.title.split(' '),lines=[];let cur='';words.forEach(w=>{if(x.measureText(cur+' '+w).width>cw-24&&cur){lines.push(cur);cur=w}else cur=cur?cur+' '+w:w});lines.push(cur);
+        lines.slice(0,5).forEach((l,j)=>x.fillText(l,bx+cw/2,by+50+j*34,cw-20))}
+    }
+    var after=top+rows*(ch+gap)+30;
+  }else var after=520;
+  // stat tiles
+  const tiles=[[st.fin.length,st.fin.length===1?'book finished':'books finished'],[st.pages.toLocaleString(),'pages read'],[hm(st.mins),'spent reading'],
+    [st.days,st.days===1?'reading day':'reading days'],[st.genre||'–','top genre'],[st.streak,'best streak (days)']];
+  const tw=(W-120-30)/2,th=150;
+  tiles.forEach(([v,l],i)=>{const tx=60+(i%2)*(tw+30),ty=after+Math.floor(i/2)*(th+24);
+    x.fillStyle=card;x.beginPath();x.roundRect?x.roundRect(tx,ty,tw,th,28):x.rect(tx,ty,tw,th);x.fill();
+    x.textAlign='left';x.fillStyle=fg;x.font=`bold ${String(v).length>10?40:58}px Georgia,serif`;x.fillText(String(v),tx+32,ty+78,tw-60);
+    x.fillStyle=muted;x.font='30px Georgia,serif';x.fillText(l,tx+32,ty+122,tw-60)});
+  let y=after+3*(th+24)+40;
+  if(st.fav&&y<H-200){x.textAlign='center';x.fillStyle=muted;x.font='30px Georgia,serif';x.fillText('Favourite this month',W/2,y);
+    x.fillStyle=fg;x.font='bold 44px Georgia,serif';x.fillText(st.fav.title,W/2,y+58,W-140);x.fillStyle=gold;x.font='44px Georgia,serif';x.fillText('★'.repeat(st.fav.rating),W/2,y+116)}
+  x.textAlign='center';x.fillStyle=muted;x.font='italic 30px Georgia,serif';x.fillText('Book Shelf',W/2,H-40);
+  return c;
+}
+function shareMonthWrap(m){
+  openModal(`<h2 class="center serif">Share your wrap</h2><div class="shprev" id="mwprev"><span class="muted">Drawing your card…</span></div>
+    <div class="row"><button class="btn" id="mwc">Close</button><button class="btn y" id="mws" disabled>Save image</button></div>`,async()=>{
+    $('#mwc').onclick=closeModal;
+    let blob=null;
+    // covers from other sites can block saving the picture; then the card is drawn with coloured blocks instead
+    for(const covers of [true,false]){
+      try{const c=await monthCardCanvas(m,covers);blob=await new Promise((res,rej)=>{try{c.toBlob(b=>b?res(b):rej(new Error('blank')),'image/png')}catch(e){rej(e)}});break}catch(e){blob=null}
+    }
+    if(!$('#mwprev'))return;
+    if(!blob){$('#mwprev').innerHTML='<span class="muted">Could not draw the card.</span>';return}
+    const im=new Image();im.src=URL.createObjectURL(blob);$('#mwprev').innerHTML='';$('#mwprev').appendChild(im);$('#mws').disabled=false;
+    const name=`reading-wrap-${m}.png`;
+    $('#mws').onclick=async()=>{
+      const file=new File([blob],name,{type:'image/png'});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'My reading wrap'});return}catch(e){if(e.name==='AbortError')return}}
+      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Wrap saved as an image');
+    };
+  });
+}
+
+/* ---------- badges: earned from what you read; Profile shows them all ---------- */
+const BADGE_I={book:'M4 5h7v15H4zM13 5h7v15h-7z',stack:'M4 18h16M5 14h14M6 10h12M8 6h8',flame:'M12 3c1 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3-1-3 0-6 1-9z',
+  clock:'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',star:'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z',
+  quote:'M6 17c2 0 3-1.5 3-4V8H5v5h3M15 17c2 0 3-1.5 3-4V8h-4v5h3',mountain:'M3 19l6-10 4 6 3-4 5 8z',compass:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15 9l-2 5-4 1 2-5z',
+  repeat:'M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4',trophy:'M7 4h10v4a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8',
+  lamp:'M9 3h6l3 8H6zM12 11v8M8 21h8',heart:'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z',pen:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',
+  sun:'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 1v3M12 20v3M1 12h3M20 12h3M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2'};
+// each test returns [have, need]
+const BADGES=[
+  ['first','First chapter','Finish your first book','book',c=>[c.fin,1]],
+  ['books5','Bookworm','Finish 5 books','stack',c=>[c.fin,5]],
+  ['books10','Page turner','Finish 10 books','stack',c=>[c.fin,10]],
+  ['books25','Devourer','Finish 25 books','stack',c=>[c.fin,25]],
+  ['books50','Library legend','Finish 50 books','trophy',c=>[c.fin,50]],
+  ['books100','Hundred club','Finish 100 books','trophy',c=>[c.fin,100]],
+  ['streak3','Spark','Read 3 days in a row','flame',c=>[c.streak,3]],
+  ['streak7','On fire','Read 7 days in a row','flame',c=>[c.streak,7]],
+  ['streak30','Unstoppable','Read 30 days in a row','flame',c=>[c.streak,30]],
+  ['bigday','Binge reader','Read 100 pages in one day','sun',c=>[c.bigDay,100]],
+  ['hours10','Ten hours in','Spend 10 hours reading','clock',c=>[Math.floor(c.mins/60),10]],
+  ['hours100','Lost in books','Spend 100 hours reading','clock',c=>[Math.floor(c.mins/60),100]],
+  ['critic','Critic','Write 5 reviews','pen',c=>[c.reviews,5]],
+  ['quotes','Quote keeper','Save 10 quotes or notes','quote',c=>[c.notes,10]],
+  ['again','Comfort read','Read a book again','repeat',c=>[c.rereads,1]],
+  ['chunky','Chunky book','Finish a book of 500+ pages','mountain',c=>[c.bigBook>=500?1:0,1]],
+  ['explorer','Genre explorer','Finish books from 5 genres','compass',c=>[c.genres,5]],
+  ['dark','Into the dark','Finish 5 dark romance books','heart',c=>[c.dark,5]],
+  ['goal','Goal crusher','Reach your yearly reading goal','star',c=>[c.goal?Math.min(c.yearFin,c.goal):0,c.goal||1]],
+  ['decorator','Decorator','Put 5 objects on your shelf','lamp',c=>[c.objects,5]],
+  ['collector','Collector','Have 50 books in your library','book',c=>[c.library,50]]];
+function badgeCtx(){
+  const fins=allFinishes(),perDay={};S.sessions.forEach(s=>perDay[s.date]=(perDay[s.date]||0)+(s.pages||0));
+  const finBooks=[...new Set(fins.map(f=>f.b))],gs=new Set();finBooks.forEach(b=>genresOf(b).forEach(g=>gs.add(g)));
+  return {fin:fins.length,streak:bestStreak(),bigDay:Math.max(0,...Object.values(perDay)),mins:S.sessions.reduce((a,s)=>a+(s.minutes||0),0),
+    reviews:S.books.filter(b=>(b.review||'').trim()).length+S.books.reduce((a,b)=>a+(b.reads||[]).filter(r=>(r.review||'').trim()).length,0),
+    notes:S.notes.length,rereads:S.books.filter(b=>(b.reads||[]).length).length,bigBook:Math.max(0,...finBooks.map(b=>b.pages||0)),genres:gs.size,
+    dark:finBooks.filter(b=>genresOf(b).includes('Dark Romance')).length,goal:S.goal||0,yearFin:finishedThisYear().length,
+    objects:((S.shelf||{}).objects||[]).length,library:S.books.length};
+}
+const badgeState=c=>BADGES.map(([id,name,desc,icon,test])=>{const [have,need]=test(c),kept=!!(S.badges||{})[id];return {id,name,desc,icon,have:kept?need:Math.min(have,need),need,done:have>=need||kept}});   // once earned, a badge stays
+// records newly earned badges and says so; the first check for a library records what it already has without a fuss
+function checkBadges(){
+  if(VIEW||!S||!S.books)return;
+  let st;try{st=badgeState(badgeCtx())}catch(e){return}
+  const first=!S.badges;S.badges=S.badges||{};const fresh=[];
+  st.forEach(b=>{if(b.done&&!S.badges[b.id]){S.badges[b.id]=today();if(!first)fresh.push(b)}});
+  if(fresh.length){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}queuePush();
+    fresh.slice(0,2).forEach((b,i)=>setTimeout(()=>toast(`Badge earned: ${b.name}`),i*1900))}
+  else if(first){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}queuePush()}
+}
+const medal=(b,big)=>`<span class="medal${b.done?' on':''}${big?' big':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${BADGE_I[b.icon]}"/></svg></span>`;
+function badgesHTML(){
+  const st=badgeState(badgeCtx()),n=st.filter(b=>b.done).length;
+  return `<div class="sec">Badges · ${n} of ${st.length}</div><div class="bgrid">${st.map(b=>`<button class="bdg${b.done?' on':''}" data-bdg="${b.id}">${medal(b)}<b>${esc(b.name)}</b></button>`).join('')}</div>`;
+}
+function badgeModal(id){
+  const b=badgeState(badgeCtx()).find(x=>x.id===id);if(!b)return;
+  const when=(S.badges||{})[id],fd=d=>new Date(d+'T12:00').toLocaleDateString('en',{day:'numeric',month:'long',year:'numeric'});
+  openModal(`<div class="center">${medal(b,true)}<h2 class="serif" style="margin-top:12px">${esc(b.name)}</h2><div class="muted">${esc(b.desc)}</div>
+    ${b.done?`<p style="margin:14px 0 4px">Earned${when?' on '+fd(when):''}</p>`:`<div class="nbar" style="margin:16px auto 6px;max-width:240px"><em style="width:${Math.round(b.have/b.need*100)}%"></em></div><div class="muted" style="font-size:13px">${b.have} of ${b.need}</div>`}
+    <button class="btn" id="bdc" style="margin-top:16px">Close</button></div>`,()=>{$('#bdc').onclick=closeModal});
+}
+
+/* ---------- what should I read next? a mood, then the wheel picks from the matching "Want to read" books ---------- */
+const MOODS=[['any','Surprise me',()=>true],
+  ['spicy','Spicy & romantic',b=>genresOf(b).some(g=>/Romance/.test(g))||(b.rate||{}).spicy>=3],
+  ['dark','Dark & twisted',b=>genresOf(b).some(g=>['Dark Romance','Thriller','Horror'].includes(g))],
+  ['cosy','Cosy & light',b=>/cozy|cosy|humou?r|comed|feel-good|feel good|friendship|small town|romantic comedy|family/i.test((b.subjects||[]).join(' '))||genresOf(b).includes('Humour')],
+  ['magic','Magic & adventure',b=>genresOf(b).some(g=>['Fantasy','Science Fiction','Mythology'].includes(g))||/adventure/i.test((b.subjects||[]).join(' '))],
+  ['mystery','Mystery & suspense',b=>genresOf(b).some(g=>['Mystery','Thriller'].includes(g))],
+  ['cry','Ready to cry',b=>/grief|death|loss|tragedy|illness|cancer|sad|emotional|heartbreak|tearjerk/i.test((b.subjects||[]).join(' '))],
+  ['learn','Learn something',b=>genresOf(b).some(g=>['Self-help','Biography','History'].includes(g))||/non-?fiction|science|business|philosophy|psychology|economics/i.test((b.subjects||[]).join(' '))],
+  ['classic','A classic',b=>genresOf(b).includes('Classics')||(+b.year>0&&+b.year<1950)],
+  ['short','Quick read',b=>b.pages>0&&b.pages<300],
+  ['long','Big book',b=>b.pages>=500]];
+let spinMood='any';
+
+/* ---------- barcode scan: the camera reads the ISBN barcode on a book's back cover ---------- */
+let zxP=null;
+function loadZXing(){
+  return zxP||(zxP=new Promise((res,rej)=>{
+    const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+    s.onload=()=>window.ZXing?res(window.ZXing):rej(new Error('The barcode reader did not load.'));
+    s.onerror=()=>{zxP=null;s.remove();rej(new Error('Could not load the barcode reader. Check your internet connection.'))};
+    document.head.appendChild(s);
+  }));
+}
+// a reader that takes a canvas and returns the barcode's digits, or '' when it sees none
+async function barcodeReader(){
+  if('BarcodeDetector' in window){
+    try{const f=await BarcodeDetector.getSupportedFormats();
+      if(f.includes('ean_13')){const d=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e'].filter(x=>f.includes(x))});
+        return async c=>{try{const r=await d.detect(c);return r[0]?r[0].rawValue:''}catch(e){return ''}}}}catch(e){}
+  }
+  const Z=await loadZXing(),hints=new Map();
+  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.EAN_8,Z.BarcodeFormat.UPC_A]);hints.set(Z.DecodeHintType.TRY_HARDER,true);
+  const r=new Z.MultiFormatReader();r.setHints(hints);
+  return async c=>{try{return r.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(c)))).getText()}catch(e){return ''}finally{try{r.reset()}catch(e){}}};
+}
+// book barcodes are EAN-13 starting 978 or 979; an ISBN-10 typed in works too
+function isbnFrom(code){
+  const d=String(code||'').replace(/[^0-9Xx]/g,'').toUpperCase();
+  if(/^97[89]\d{10}$/.test(d)){const sum=[...d.slice(0,12)].reduce((a,ch,i)=>a+(+ch)*(i%2?3:1),0);return (10-sum%10)%10===+d[12]?d:''}
+  if(/^\d{9}[\dX]$/.test(d)){const sum=[...d].reduce((a,ch,i)=>a+(ch==='X'?10:+ch)*(10-i),0);return sum%11===0?d:''}
+  return '';
+}
+async function lookupIsbn(isbn,status){
+  status('Looking up the book…');
+  let r=null;try{r=await searchBooks(isbn,'')}catch(e){}
+  const o=r&&r.items&&r.items[0];
+  if(!o){status('');return false}
+  if(!o.isbn)o.isbn=isbn;
+  bookSheet(o);return true;
+}
+function scanBarcode(){
+  const ov=document.createElement('div');ov.className='cropov scanov';
+  ov.innerHTML=`<div class="crophead"><b>Scan a book's barcode</b><span>Point the camera at the barcode on the back cover, the one starting with 978.</span></div>
+    <div class="scanstage"><video id="bcv" playsinline muted autoplay></video><div class="scanbox"><i></i></div><div class="scanmsg" id="bcm">Starting the camera…</div></div>
+    <div class="cropbar"><button id="bcphoto">${ic(CAM)} Take a photo instead</button></div>
+    <div class="scantype"><input id="bci" inputmode="numeric" placeholder="Or type the ISBN" enterkeyhint="search"><button class="btn y sm" id="bcgo">Find</button></div>
+    <button class="cx" id="bcx" aria-label="Close">✕</button>`;
+  $('#app').appendChild(ov);
+  const vid=ov.querySelector('#bcv'),msg=t=>{const m=ov.querySelector('#bcm');if(m)m.textContent=t};
+  let stream=null,stopped=false,read=null,busy=false;
+  const stop=()=>{stopped=true;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null};
+  const close=()=>{stop();ov.remove()};
+  const found=async code=>{
+    const isbn=isbnFrom(code);
+    if(!isbn){msg(/^\d{8,13}$/.test(String(code))?'That barcode is not a book’s ISBN. Look for the one starting with 978.':'Could not read that. Try again.');return false}
+    stop();msg('Found ISBN '+isbn);
+    const ok=await lookupIsbn(isbn,msg);
+    if(ok){ov.remove();return true}
+    if(ov.isConnected)ov.remove();
+    addBook();const q=$('#q');if(q)q.value=isbn;
+    toast(`No book found for ISBN ${isbn}. Try the title, or add it manually.`);
+    return true;
+  };
+  ov.querySelector('#bcx').onclick=close;
+  ov.querySelector('#bcgo').onclick=()=>{const v=ov.querySelector('#bci').value;if(!isbnFrom(v)){msg('That is not a valid ISBN. Check the 10 or 13 digits.');return}found(v)};
+  ov.querySelector('#bci').onkeydown=e=>{if(e.key==='Enter')ov.querySelector('#bcgo').click()};
+  ov.querySelector('#bcphoto').onclick=async()=>{
+    const file=await pickPhoto(true);if(!file||!ov.isConnected)return;
+    msg('Reading the photo…');
+    try{read=read||await barcodeReader();const c=await photoCanvas(file);
+      for(const cv of [c,rotate90(c)]){const code=await read(cv);if(code&&await found(code))return}
+      msg('No barcode found in that photo. Hold the barcode flat and close, with good light.')}
+    catch(e){msg(e.message||'Could not read that photo.')}
+  };
+  (async()=>{
+    try{read=await barcodeReader()}catch(e){msg(e.message);return}
+    if(stopped)return;
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg('This browser cannot use the camera here. Take a photo instead, or type the ISBN.');return}
+    try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false})}
+    catch(e){msg(e&&e.name==='NotAllowedError'?'Camera access was blocked. Allow the camera for this site, or take a photo instead.':'No camera found. Take a photo instead, or type the ISBN.');return}
+    if(stopped){stream.getTracks().forEach(t=>t.stop());return}
+    vid.srcObject=stream;try{await vid.play()}catch(e){}
+    msg('Looking for a barcode…');
+    const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});
+    const loop=async()=>{
+      if(stopped||!ov.isConnected){stop();return}
+      if(!busy&&vid.videoWidth){busy=true;
+        // read the middle band of the picture, where the guide box is
+        const w=vid.videoWidth,h=vid.videoHeight,bh=Math.round(h*.5);c.width=w;c.height=bh;x.drawImage(vid,0,(h-bh)/2,w,bh,0,0,w,bh);
+        const code=await read(c);busy=false;
+        if(code&&isbnFrom(code)){if(await found(code))return}else if(code)msg('That barcode is not a book’s ISBN. Look for the one starting with 978.')}
+      setTimeout(loop,180)};
+    loop();
+  })();
 }
 
 /* boot */
