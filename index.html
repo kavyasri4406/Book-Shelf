@@ -283,6 +283,9 @@
   .hhead{display:flex;align-items:center;gap:12px;margin-bottom:16px}
   .hhead i{display:block;font:italic 13px Georgia,serif;color:var(--muted)}.hhead b{display:block;font:700 20px Georgia,serif}
   .avatar{width:44px;height:44px;flex:none;border-radius:12px;background:linear-gradient(145deg,#e6c06a,#a8782a);color:#3a2408;font:700 20px Georgia,serif;display:flex;align-items:center;justify-content:center}
+  .avatar.pic{background:var(--card2);overflow:hidden}.avatar.pic img{width:100%;height:100%;object-fit:cover;display:block}
+  .avbtn{position:relative;background:none;border:0;padding:0;cursor:pointer;flex:none}.avbtn>span{position:absolute;right:-5px;bottom:-5px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accentfg,#fff);display:flex;align-items:center;justify-content:center;border:2px solid var(--bg)}.avbtn>span svg{width:13px;height:13px}
+  .avcrop{width:240px;height:240px;margin:0 auto;border-radius:50%;overflow:hidden;position:relative;touch-action:none;cursor:grab;background:#000;box-shadow:0 0 0 3px var(--accent)}.avcrop img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;user-select:none}
   .avatar.big{width:68px;height:68px;font-size:32px;border-radius:16px}
   .hcard{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
   .hrow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--muted)}.hrow b{color:var(--fg)}
@@ -1950,7 +1953,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;toast('Installed')})
 // the visible page height (not the keyboard-shrunk one), so the tab bar sits on the real bottom edge
 (()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
   fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
-const APP_VERSION='10 Dec 2026 · 19';   // shown in Profile, so you can tell which version a phone has
+const APP_VERSION='10 Dec 2026 · 20';   // shown in Profile, so you can tell which version a phone has
 if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
@@ -2173,6 +2176,30 @@ const HOME_I='M4 11l8-7 8 7v9h-5v-6h-6v6H4z', LIST_I='M8 6h12M8 12h12M8 18h12M4 
   CARO_I='M8 5h8v14H8zM3 8v8M21 8v8', PAL_I='M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-.5-2 1-2h2a4 4 0 0 0 4-4c0-4.5-4-8-9-8zM7.5 12h.01M9.5 8h.01M14.5 7.500h.01', PEN_I='M4 20l1-5L16 4l4 4L9 19zM14 6l4 4';
 const TABS=[['home',ic(HOME_I),'Home'],['books',ic(LIST_I),'Books'],['library',ic(BOOK_I),'Library'],['stats',ic(BARS_I),'Stats'],['profile',ic(USER_I),'Profile']];
 const profileName=()=>S.name||(auth?auth.username.split('@')[0]:'Reader');
+const avatarHTML=big=>`<div class="avatar${big?' big':''}${S.photo?' pic':''}">${S.photo?`<img src="${S.photo}" alt="">`:esc(profileName()[0].toUpperCase())}</div>`;
+// choose a photo, then drag and zoom it inside the circle; saved as a small square picture
+function pickAvatar(){
+  pickImage(1200,'image/jpeg',src=>{
+    openModal(`<h2 class="center serif">Profile photo</h2><div class="muted center" style="font-size:12px;margin-bottom:12px">Drag to move, use the slider to zoom</div>
+      <div class="avcrop" id="avc"><img id="avi" src="${src}" alt="" draggable="false"></div>
+      <input type="range" id="avz" min="1" max="4" step="0.01" value="1" style="width:100%;margin:16px 0 4px">
+      <div class="row" style="margin-top:12px"><button class="btn" id="avx">Cancel</button><button class="btn y" id="avs">Use photo</button></div>`,()=>{
+      const box=$('#avc'),img=$('#avi'),B=240;let z=1,x=0,y=0,base=1,w=0,h=0,drag=null;
+      const clamp=()=>{const sw=w*base*z,sh=h*base*z;x=Math.min(0,Math.max(B-sw,x));y=Math.min(0,Math.max(B-sh,y))};
+      const draw=()=>{clamp();img.style.width=w*base*z+'px';img.style.height=h*base*z+'px';img.style.transform=`translate(${x}px,${y}px)`};
+      const init=()=>{w=img.naturalWidth;h=img.naturalHeight;base=B/Math.min(w,h);x=(B-w*base)/2;y=(B-h*base)/2;draw()};
+      img.complete?init():img.onload=init;
+      $('#avz').oninput=e=>{const nz=+e.target.value,cx=B/2-x,cy=B/2-y;x=B/2-cx*nz/z;y=B/2-cy*nz/z;z=nz;draw()};
+      box.onpointerdown=e=>{drag={px:e.clientX,py:e.clientY,x,y};box.setPointerCapture(e.pointerId)};
+      box.onpointermove=e=>{if(!drag)return;x=drag.x+e.clientX-drag.px;y=drag.y+e.clientY-drag.py;draw()};
+      box.onpointerup=box.onpointercancel=()=>drag=null;
+      $('#avx').onclick=closeModal;
+      $('#avs').onclick=()=>{const O=320,c=document.createElement('canvas');c.width=c.height=O;const k=O/B,sc=base*z;
+        c.getContext('2d').drawImage(img,-x/sc,-y/sc,B/sc,B/sc,0,0,O,O);
+        S.photo=c.toDataURL('image/jpeg',.85);save();closeModal();render();toast('Profile photo updated')};
+    });
+  });
+}
 const thisYear=()=>String(new Date().getFullYear());
 const finishedThisYear=()=>allFinishes().filter(f=>f.date.startsWith(thisYear())).map(f=>f.b);
 function openBookPage(b){closeModal();$('#bookov').classList.remove('show');$('#bookov').innerHTML='';edit=false;page={type:'book',id:b.id,sub:'review',prev:page&&page.type!=='book'?page:null};render()}
@@ -2223,7 +2250,7 @@ function vHome(){
   const ledge=Array.from({length:slots},(_,i)=>fin[i]?`<div class="gs">${coverHTML(fin[i])}</div>`:'<div class="gs empty"></div>').join('');
   const last=S.notes.slice().sort((a,c)=>c.date.localeCompare(a.date))[0],lb=last&&book(last.bookId);
   const v=$('#view');
-  v.innerHTML=`<div class="hhead"><div class="avatar">${esc(profileName()[0].toUpperCase())}</div><div style="flex:1"><i>${greet}</i><b>${esc(profileName())}</b></div>${streakChip()}</div>
+  v.innerHTML=`<div class="hhead">${avatarHTML()}<div style="flex:1"><i>${greet}</i><b>${esc(profileName())}</b></div>${streakChip()}</div>
     ${b?`<div class="nextc"><div class="nrow"><button class="ncov" id="hcov">${coverHTML(b)}</button><div><i>You are reading</i><b>${esc(b.title)}</b><span>${esc(b.author||'')}</span>
         <div class="nbar"><em style="width:${pct(b)}%"></em></div><span>${b.pages?`${pct(b)}% · ${b.current} / ${b.pages}`:`page ${b.current}`}</span></div></div>
         <button class="btn cream" id="hgo">${S.timer&&S.timer.bookId===b.id?'Session running':'Start session'}</button>
@@ -2405,14 +2432,20 @@ function vBook(b){
 function vProfile(){
   vSettings();
   const h=$('#view h1');h.textContent='Profile';
-  h.insertAdjacentHTML('afterend',`<div class="hhead" style="margin-top:6px"><div class="avatar big">${esc(profileName()[0].toUpperCase())}</div><div style="flex:1"><b style="font-size:24px">${esc(profileName())}</b><i>${auth?esc(auth.username):'Not signed in'}</i></div></div>
+  h.insertAdjacentHTML('afterend',`<div class="hhead" style="margin-top:6px"><button class="avbtn" id="pav" aria-label="Change profile photo">${avatarHTML(true)}<span>${ic(CAM)}</span></button><div style="flex:1"><b style="font-size:24px">${esc(profileName())}</b><i>${auth?esc(auth.username):'Not signed in'}</i></div></div>
     <div class="pstats"><div><b>${S.books.filter(b=>b.status==='finished').length}</b><span>Books read</span></div><div><b>${finishedThisYear().length}</b><span>This year</span></div><div><b>${streak()}</b><span>Day streak</span></div><div><b>${S.notes.length}</b><span>Notes</span></div></div>
     <div class="row" style="margin-bottom:14px"><button class="btn" id="pedit">${ic(PEN_I)} Edit profile</button><button class="btn" id="pth">${ic(PAL_I)} Theme · ${esc((APP_THEMES[S.theme]||APP_THEMES.classic)[0])}</button></div>`);
   $('#pth').onclick=()=>{page={type:'theme'};render()};
   $('#view .row').insertAdjacentHTML('afterend',badgesHTML());
   $('#view').querySelectorAll('[data-bdg]').forEach(x=>x.onclick=()=>badgeModal(x.dataset.bdg));
-  $('#pedit').onclick=()=>openModal(`<h2>Edit profile</h2><label>Name shown in the app</label><input id="pn" maxlength="30" value="${esc(profileName())}">
+  $('#pav').onclick=pickAvatar;
+  $('#pedit').onclick=()=>openModal(`<h2>Edit profile</h2>
+    <div class="center" style="margin:6px 0 14px"><div style="display:inline-block">${avatarHTML(true)}</div>
+      <div class="row" style="justify-content:center;margin-top:10px"><button class="btn sm" id="pph">${ic(CAM)} ${S.photo?'Change photo':'Add photo'}</button>${S.photo?'<button class="btn sm" id="pphx">Remove photo</button>':''}</div></div>
+    <label>Name shown in the app</label><input id="pn" maxlength="30" value="${esc(profileName())}">
     <div class="row" style="margin-top:16px"><button class="btn" id="c">Cancel</button><button class="btn y" id="s">Save</button></div>`,()=>{
+    $('#pph').onclick=()=>{closeModal();pickAvatar()};
+    if($('#pphx'))$('#pphx').onclick=()=>{delete S.photo;save();closeModal();render();toast('Profile photo removed')};
     $('#c').onclick=closeModal;$('#s').onclick=()=>{const n=$('#pn').value.trim();if(!n)return;S.name=n;save();closeModal();render()}});
 }
 function vTheme(){
