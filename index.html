@@ -59,8 +59,8 @@
   .shelfhead b{font:700 24px Georgia,"Times New Roman",serif;display:block}
   .shelfhead span{font-size:11px;color:var(--muted)}
   .case{--ledge:#1b1b1d;border-radius:10px;overflow:hidden;margin:0 -6px;position:relative}
-  #apppetals{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:15}
-  .case canvas.petals{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
+  #appfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:15}
+  .case canvas.fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
   .shelf{display:flex;align-items:flex-end;gap:1px;padding:14px 8px 0;height:176px;box-shadow:inset 0 -20px 22px -14px #000b;overflow:hidden;position:relative}
   .spine{flex:none;position:relative;writing-mode:vertical-rl;display:flex;align-items:center;justify-content:center;font:700 10px Georgia,serif;letter-spacing:.3px;color:#fff;border-radius:2px 2px 0 0;overflow:hidden;padding:6px 0;text-shadow:0 0 3px #000,0 1px 2px #000;cursor:pointer;white-space:nowrap;transition:transform .2s;transform-origin:bottom center}
   .spine:hover,.spine:active{transform:translateY(-8px)}
@@ -810,35 +810,35 @@ const WALLS={
   sakuranight:{n:'Sakura Night',css:'radial-gradient(ellipse at 50% 0%,rgba(232,137,173,.28),transparent 65%),linear-gradient(#2a1424,#170a14)'}};
 const ltex=f=>`url(assets/walls/${f}.jpg) 0 0/220px`;
 const LEDGES={black:{n:'Black',css:'#1b1b1d'},walnut:{n:'Walnut',css:ltex('dark_wood')},oak:{n:'Oak',css:ltex('oak_wood_planks')},cherry:{n:'Cherry',css:ltex('lacquered_cherry_wood')},fine:{n:'Pale Wood',css:ltex('fine_grained_wood')},marble:{n:'Marble',css:ltex('marble_01')},stone:{n:'Brick',css:ltex('castle_brick_07')},blackwood:{n:'Black Walnut',css:'linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,.62)),'+ltex('black_walnut_veneer_01')},slate:{n:'Slate',css:ltex('castle_wall_slates')},white:{n:'White',css:'#e9e6df'}};
-const T=(g,n,wall,ledge,lights=false,drape=false,lightColor='warm',drapeColor='green',lightStyle='dots',petals=false)=>({g,n,wall,ledge,lights,drape,lightColor,drapeColor,lightStyle,petals});
+const T=(g,n,wall,ledge,lights=false,drape=false,lightColor='warm',drapeColor='green',lightStyle='dots',fx='none')=>({g,n,wall,ledge,lights,drape,lightColor,drapeColor,lightStyle,fx});
 const THEMES={
   none:T('Classic','None','black','black'),
   velaris:T('Classic','Velaris Library','paneled','walnut',true,true),
   study:T('Classic','Old Study','cherry','oak'),
   parlour:T('Classic','Damask Parlour','jacquard','cherry',false,true),
-  darkromance:T('Dark Romance','Dark Romance','velvet','blackwood',true,true,'red','crimson'),
+  darkromance:T('Dark Romance','Dark Romance','velvet','blackwood',true,true,'red','crimson','dots','roses'),
   midnightrose:T('Dark Romance','Midnight Rose','velvetnight','blackwood',true,true,'pink','black'),
   crimsonparlour:T('Dark Romance','Crimson Parlour','rosedamask','cherry',true,true,'warm','crimson'),
   winecellar:T('Dark Romance','Wine Cellar','cellar','walnut',true,false,'warm'),
-  starfall:T('Dark Romance','Starfall','starfall','blackwood',true,false,'white','green','fairy'),
+  starfall:T('Dark Romance','Starfall','starfall','blackwood',true,false,'white','green','fairy','stars'),
   crimsonmoon:T('Dark Romance','Crimson Moon','crimsonmoon','blackwood',true,false,'red','green','fairy'),
   crimsonwoods:T('Dark Romance','Crimson Woods','crimsonwood','blackwood',true,false,'red'),
   masquerade:T('Dark Romance','Masquerade','masquerade','cherry',true,true,'warm','crimson','bulbs'),
-  midnightlake:T('Dark Romance','Midnight Lake','lake','slate',true,false,'white','green','fairy'),
+  midnightlake:T('Dark Romance','Midnight Lake','lake','slate',true,false,'white','green','fairy','rain'),
   academy:T('Gothic','Gothic Academy','cloister','slate',true,false,'warm','green','strip'),
   dungeon:T('Gothic','Dungeon Vault','dungeon','slate',true,false,'warm'),
   faedungeon:T('Fantasy','Fae Dungeon','faedungeon','slate',true,false,'purple','green','fairy'),
-  frostcourt:T('Fantasy','Frost Court','frost','marble',true,false,'white','green','fairy'),
-  fireflywood:T('Fantasy','Firefly Wood','firefly','walnut',true,false,'warm','green','fairy'),
+  frostcourt:T('Fantasy','Frost Court','frost','marble',true,false,'white','green','fairy','snow'),
+  fireflywood:T('Fantasy','Firefly Wood','firefly','walnut',true,false,'warm','green','fairy','fireflies'),
   moonrise:T('Fantasy','Moonrise','moonrise','blackwood',true,false,'white','green','strip'),
   mistywood:T('Seasonal','Misty Pines','misty','walnut'),
-  autumncourt:T('Seasonal','Autumn Court','autumnwood','oak',true,false,'warm','green','bulbs'),
-  winterwood:T('Seasonal','Winter Wood','frost','fine',true,false,'white','green','bulbs'),
-  conservatory:T('Cozy','Glass Conservatory','greenhouse','fine',true,false,'warm','green','fairy'),
-  fireside:T('Cozy','The Study','fireside','walnut',true,false,'warm','green','strip'),
+  autumncourt:T('Seasonal','Autumn Court','autumnwood','oak',true,false,'warm','green','bulbs','leaves'),
+  winterwood:T('Seasonal','Winter Wood','frost','fine',true,false,'white','green','bulbs','snow'),
+  conservatory:T('Cozy','Glass Conservatory','greenhouse','fine',true,false,'warm','green','fairy','dust'),
+  fireside:T('Cozy','The Study','fireside','walnut',true,false,'warm','green','strip','embers'),
   cathedral:T('Gothic','Gothic Cathedral','blocks','blackwood',true,true,'warm','black'),
   crypt:T('Gothic','Crypt','rock','slate',true,false,'white'),
-  manor:T('Gothic','Haunted Manor','wallpaper','blackwood',true,true,'purple','purple'),
+  manor:T('Gothic','Haunted Manor','wallpaper','blackwood',true,true,'purple','purple','dots','wisteria'),
   chapel:T('Gothic','Black Chapel','church','blackwood',true,false,'red'),
   castle:T('Gothic','Castle Keep','castle','stone',true),
   slatekeep:T('Gothic','Slate Tower','slates','slate',false,true,'warm','black'),
@@ -854,8 +854,8 @@ const THEMES={
   cabin:T('Cozy','Log Cabin','medieval','oak',true),
   night:T('Fantasy','Night Court','night','marble',true,false,'white'),
   navy:T('Cozy','Navy Nook','navy','oak',true,true,'warm','blue'),
-  sakura:T('Seasonal','Sakura','sakura','white',true,false,'pink','green','fairy',true),
-  sakuranight:T('Seasonal','Sakura Night','sakuranight','blackwood',true,false,'pink','green','fairy',true)};
+  sakura:T('Seasonal','Sakura','sakura','white',true,false,'pink','green','fairy','petals'),
+  sakuranight:T('Seasonal','Sakura Night','sakuranight','blackwood',true,false,'pink','green','fairy','petals')};
 const THEME_GROUPS=['All','Dark Romance','Gothic','Fantasy','Seasonal','Cozy','Modern','Classic'];
 const OLD_WALL={gothic:'paneled',walnut:'darkwood',cozy:'oak',crimson:'cherry'}, OLD_LEDGE={classic:'oak',silver:'marble',crimson:'cherry'};
 const wallCss=k=>k==='custom'?`url(${S.shelf.customWall}) center/cover`:WALLS[k].css;
@@ -929,12 +929,14 @@ function ensure(){
   if(!S.libs.some(l=>l.id===S.activeLib))S.activeLib=S.libs[0].id;applyAppTheme();
   const sh=S.shelf=Object.assign({wall:'black',ledge:'black',lights:false,drape:false,rows:3,objects:[],lightColor:'warm',drapeColor:'green',rowH:176,frame:'none',dim:0,lightStyle:'dots',flame:'warm',spineStyle:'plain',bookFace:'spines'},S.shelf||{});
   if(!sh.spv2){sh.spv2=1;sh.spineStyle='plain'}   // spines look like the real book: its colour, title and author
+  if('petals' in sh){if(sh.petals&&!fxOf(sh.fx))sh.fx='petals';delete sh.petals}
+  sh.fx=fxOf(sh.fx)||'none';
   sh.wall=OLD_WALL[sh.wall]||sh.wall;sh.ledge=OLD_LEDGE[sh.ledge]||sh.ledge;
   if(sh.wall==='custom'?!sh.customWall:!WALLS[sh.wall])sh.wall='black';
   if(!LEDGES[sh.ledge])sh.ledge='black';
   sh.objects.forEach(o=>{if(!o.k)o.k='plant';delete o.e;if(!OBJ_IMG[o.k]&&!customObj(o.k))o.k=OLD_OBJ[o.k]||'antique_ceramic_vase_01'});
 }
-const applyTheme=k=>{const {wall,ledge,lights,drape,lightColor,drapeColor,lightStyle,petals}=THEMES[k];Object.assign(S.shelf,{wall,ledge,lights,drape,lightColor,drapeColor,lightStyle,petals})};
+const applyTheme=k=>{const {wall,ledge,lights,drape,lightColor,drapeColor,lightStyle,fx}=THEMES[k];Object.assign(S.shelf,{wall,ledge,lights,drape,lightColor,drapeColor,lightStyle,fx})};
 
 /* ---------- libraries: "My library" holds every book; other libraries hold the books you put in them.
    The open library's decoration lives in S.shelf and its book placement on the books; the others keep theirs stashed. ---------- */
@@ -1027,7 +1029,7 @@ function vLibrary(){
   if(c&&edit){c.onpointerdown=dragDown;c.ondragstart=c.oncontextmenu=e=>e.preventDefault()}
   renderEditUI();
   fitSpines();
-  startPetals();
+  startShelfFx();
   tintSpines(list);
 }
 
@@ -1098,7 +1100,10 @@ function bindColourPicker(root,b,after){
   root.querySelectorAll('[data-spc]').forEach(el=>el.onclick=e=>{e.preventDefault();e.stopPropagation();setc(el.dataset.spc)});
   root.querySelectorAll('[data-spcin]').forEach(el=>{el.onclick=e=>e.stopPropagation();el.onchange=()=>setc(el.value)});
 }
-// cherry-blossom petals drifting down: over the bookcase (Sakura shelf themes, Layout → Petals) or the whole app (Sakura app themes)
+/* ---------- moving effects, drawn on a canvas that never blocks taps: over a bookcase (shelf themes, Layout → Effect)
+   or over every screen (app themes, Profile → Theme). Paused while the app is hidden; off when the phone asks for reduced motion. ---------- */
+const FX={petals:'Sakura petals',roses:'Rose petals',leaves:'Autumn leaves',wisteria:'Wisteria',snow:'Snow',rain:'Rain',stars:'Stars',fireflies:'Fireflies',embers:'Embers',dust:'Golden dust'};
+const fxOf=v=>v===true?'petals':(typeof v==='string'&&FX[v])?v:'';     // older saves kept petals:true
 const PETAL_COLS=['#ffd1dc','#f7b6c8','#fbe3ea','#f29bb5','#fff4f7'];
 // one sakura petal: a long oval, narrow at its base, widest near the tip, with only a small notch there (not a heart)
 function drawPetal(x,r,col,o){
@@ -1111,37 +1116,141 @@ function drawPetal(x,r,col,o){
   x.bezierCurveTo(r*.58,r*.25,r*.22,r*.92,0,r);x.fill();
   x.globalAlpha=o*.4;x.fillStyle='#e0718f';x.beginPath();x.ellipse(0,r*.68,r*.1,r*.22,0,0,6.3);x.fill();
 }
-function petalLoop(cv,alive,opts={}){
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  const x=cv.getContext('2d'),dpr=Math.min(2,devicePixelRatio||1),R=Math.random,dim=opts.dim||1;let W=0,H=0;
-  const size=()=>{W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0)};size();
-  const mk=top=>({x:R()*W,y:top?-20-R()*60:R()*H,s:6+R()*6,vy:.35+R()*.5,vx:.12+R()*.3,a:R()*6.3,va:(R()-.5)*.035,w:R()*6.3,vw:.02+R()*.03,c:PETAL_COLS[R()*PETAL_COLS.length|0],o:(.6+R()*.35)*dim});
-  const n=opts.count||Math.max(18,Math.min(45,Math.round(W*H/9000))),ps=Array.from({length:n},()=>mk(false));
+// a rose petal: narrow at the base, fanning out to a wide rounded top (no dip, so never a heart), darker where it joins the flower
+function drawRose(x,r,col,o){
+  x.globalAlpha=o;x.fillStyle=col;x.beginPath();
+  x.moveTo(0,r*.85);
+  x.bezierCurveTo(-r*.3,r*.72,-r*.82,r*.1,-r*.72,-r*.4);
+  x.bezierCurveTo(-r*.52,-r*1.02,r*.52,-r*1.02,r*.72,-r*.4);
+  x.bezierCurveTo(r*.82,r*.1,r*.3,r*.72,0,r*.85);x.fill();
+  x.globalAlpha=o*.3;x.fillStyle='#2a0006';x.beginPath();x.moveTo(0,r*.85);x.bezierCurveTo(-r*.25,r*.6,-r*.3,r*.25,0,r*.15);x.bezierCurveTo(r*.3,r*.25,r*.25,r*.6,0,r*.85);x.fill();
+  x.globalAlpha=o*.4;x.strokeStyle='#ff8f9f';x.lineWidth=Math.max(.7,r*.07);x.beginPath();x.moveTo(-r*.62,-r*.48);x.bezierCurveTo(-r*.45,-r*.9,r*.45,-r*.9,r*.62,-r*.48);x.stroke();
+}
+// a wisteria floret: a round upper petal over two small wing petals, with a pale centre
+function drawWisteria(x,r,col,o){
+  x.globalAlpha=o;x.fillStyle=col;x.beginPath();x.arc(0,-r*.2,r*.55,0,6.3);x.fill();
+  x.beginPath();x.ellipse(-r*.32,r*.38,r*.26,r*.36,-.5,0,6.3);x.fill();
+  x.beginPath();x.ellipse(r*.32,r*.38,r*.26,r*.36,.5,0,6.3);x.fill();
+  x.globalAlpha=o*.75;x.fillStyle='#f6f0ff';x.beginPath();x.ellipse(0,-r*.05,r*.15,r*.2,0,0,6.3);x.fill();
+}
+// a maple leaf: five pointed lobes with jagged edges, veins and a short stem
+const LEAF_LOBES=[-90,-38,18,162,218],LEAF_LEN=[1,.85,.62,.62,.85];
+function drawLeaf(x,r,col,o){
+  const pt=(a,d)=>[Math.cos(a*Math.PI/180)*r*d,Math.sin(a*Math.PI/180)*r*d];
+  x.globalAlpha=o;x.fillStyle=col;x.beginPath();
+  for(let i=0;i<5;i++){
+    const a=LEAF_LOBES[i],b=i<4?LEAF_LOBES[i+1]:LEAF_LOBES[0]+360,nl=i<4?LEAF_LEN[i+1]:LEAF_LEN[0];
+    const [ox,oy]=pt(a,LEAF_LEN[i]),[s1x,s1y]=pt(a+(b-a)*.2,LEAF_LEN[i]*.6),[ix,iy]=pt((a+b)/2,i===2?.2:.4),[s2x,s2y]=pt(b-(b-a)*.2,nl*.6);
+    i?x.lineTo(ox,oy):x.moveTo(ox,oy);x.lineTo(s1x,s1y);x.lineTo(ix,iy);x.lineTo(s2x,s2y);
+  }
+  x.closePath();x.fill();
+  x.strokeStyle=col;x.lineWidth=Math.max(1,r*.08);x.beginPath();x.moveTo(0,r*.15);x.lineTo(r*.06,r*.78);x.stroke();
+  x.globalAlpha=o*.35;x.strokeStyle='#4a1d06';x.lineWidth=Math.max(.6,r*.045);x.beginPath();
+  LEAF_LOBES.forEach((a,i)=>{const [vx,vy]=pt(a,LEAF_LEN[i]*.78);x.moveTo(0,r*.12);x.lineTo(vx,vy)});x.stroke();
+}
+// soft round glows, made once per colour and reused, so lights stay cheap to draw
+const glowCache=new Map();
+function glowSprite(rgb){
+  let c=glowCache.get(rgb);if(c)return c;
+  c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);
+  g.addColorStop(0,`rgba(${rgb},1)`);g.addColorStop(.22,`rgba(${rgb},.6)`);g.addColorStop(1,`rgba(${rgb},0)`);
+  x.fillStyle=g;x.fillRect(0,0,64,64);glowCache.set(rgb,c);return c;
+}
+const glow=(x,rgb,cx,cy,r,o)=>{x.globalAlpha=o;x.drawImage(glowSprite(rgb),cx-r,cy-r,r*2,r*2)};
+const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
+
+// things that fall and sway: petals, rose petals, wisteria, leaves, snow
+function faller(o){return{density:o.density,
+  init(p,f,W,H){Object.assign(p,{x:rnd(0,W),y:f?rnd(0,H):-rnd(15,70),s:rnd(...o.size),vx:rnd(.1,.3),a:rnd(0,6.3),va:rnd(-1,1)*o.spin,w:rnd(0,6.3),vw:rnd(.02,.05),c:o.cols?pick(o.light&&o.colsLight||o.cols):'',o:rnd(.6,.95)});
+    p.vy=o.speed?o.speed(p):rnd(...o.vy);
+    if(!f&&Math.random()<.3){p.x=-15;p.y=rnd(0,H*.5)}},
+  step(p,k,W,H){p.w+=p.vw*k;p.a+=p.va*k;p.y+=p.vy*k;p.x+=(p.vx+Math.sin(p.w)*o.sway)*k;return p.y<H+30&&p.x<W+30},
+  draw(x,p){x.save();x.translate(p.x,p.y);x.rotate(p.a);if(o.flip)x.scale(1,Math.abs(Math.cos(p.w))*.7+.3);o.shape(x,p);x.restore()}}}
+
+function fxKind(kind,light){
+  switch(kind){
+  case 'petals':return faller({density:1,size:[6,12],vy:[.35,.85],spin:.035,sway:.45,flip:true,cols:PETAL_COLS,colsLight:['#f7b6c8','#f29bb5','#ec8fae','#f4a7bf'],light,shape:(x,p)=>drawPetal(x,p.s,p.c,p.o)});
+  case 'roses':return faller({density:.8,size:[7,12],vy:[.4,.9],spin:.03,sway:.4,flip:true,cols:['#8e0b20','#a8142e','#6f0716','#c22a43'],shape:(x,p)=>drawRose(x,p.s,p.c,p.o)});
+  case 'wisteria':return faller({density:1.1,size:[3.5,6.5],vy:[.25,.6],spin:.02,sway:.35,flip:true,cols:['#c8b6ff','#b49ee8','#e2d6ff','#9d84d8'],colsLight:['#9d84d8','#8a6fd0','#b49ee8','#7a5cc4'],light,shape:(x,p)=>drawWisteria(x,p.s,p.c,p.o)});
+  case 'leaves':return faller({density:1,size:[9,15],vy:[.5,1.1],spin:.05,sway:.7,flip:true,cols:['#d9622b','#b8431f','#e8a03a','#c2352a','#a0561c'],shape:(x,p)=>drawLeaf(x,p.s,p.c,p.o)});
+  case 'snow':return faller({density:1.6,size:[1,3.4],speed:p=>.25+p.s*.28,spin:0,sway:.3,cols:['#ffffff','#f4f8ff','#e8f0ff'],colsLight:['#9fb0c8','#aebdd2','#8fa2bd'],light,
+    shape:(x,p)=>{x.globalAlpha=p.o;x.fillStyle=p.c;x.beginPath();x.arc(0,0,p.s,0,6.3);x.fill()}});
+  case 'rain':{const col=light?'70,90,120':'205,218,238';return{density:1.4,
+    init(p,f,W,H){Object.assign(p,{x:rnd(-H*.2,W),y:f?rnd(0,H):-rnd(10,H*.3),len:rnd(10,24),vy:rnd(7,13),o:rnd(.18,.42)})},
+    step(p,k,W,H){p.y+=p.vy*k;p.x+=p.vy*.18*k;return p.y-p.len<H},
+    draw(x,p){x.globalAlpha=p.o;x.strokeStyle=`rgb(${col})`;x.lineWidth=1;x.beginPath();x.moveTo(p.x,p.y);x.lineTo(p.x-p.len*.18,p.y-p.len);x.stroke()}}}
+  case 'stars':{const col=light?'#b8862a':'#ffffff',shoot={next:performance.now()+rnd(3000,8000),p:null};return{density:1.3,
+    init(p,f,W,H){Object.assign(p,{x:rnd(0,W),y:rnd(0,H),s:rnd(.6,1.9),ph:rnd(0,6.3),sp:rnd(.0012,.003),o:rnd(.55,1)})},
+    step(){return true},
+    draw(x,p,t){const tw=.3+.7*(.5+.5*Math.sin(t*p.sp+p.ph));x.globalAlpha=p.o*tw;x.fillStyle=col;
+      if(p.s>1.45){const r=p.s*2.6;x.beginPath();x.moveTo(p.x,p.y-r);x.lineTo(p.x+p.s*.45,p.y);x.lineTo(p.x,p.y+r);x.lineTo(p.x-p.s*.45,p.y);x.closePath();
+        x.moveTo(p.x-r,p.y);x.lineTo(p.x,p.y+p.s*.45);x.lineTo(p.x+r,p.y);x.lineTo(p.x,p.y-p.s*.45);x.closePath();x.fill()}
+      else{x.beginPath();x.arc(p.x,p.y,p.s*.8,0,6.3);x.fill()}},
+    // now and then a shooting star crosses the sky
+    extra(x,t,k,W,H){
+      if(!shoot.p&&t>shoot.next){const dir=Math.random()<.5?1:-1;shoot.p={x:rnd(W*.15,W*.85),y:rnd(0,H*.35),vx:dir*rnd(5,8),vy:rnd(2.5,4),life:0,max:rnd(35,55)}}
+      const s=shoot.p;if(!s)return;
+      s.life+=k;s.x+=s.vx*k;s.y+=s.vy*k;
+      const f=1-s.life/s.max,g=x.createLinearGradient(s.x,s.y,s.x-s.vx*9,s.y-s.vy*9);
+      g.addColorStop(0,light?'rgba(184,134,42,.9)':'rgba(255,255,255,.95)');g.addColorStop(1,'rgba(255,255,255,0)');
+      x.globalAlpha=Math.max(0,f);x.strokeStyle=g;x.lineWidth=1.6;x.beginPath();x.moveTo(s.x,s.y);x.lineTo(s.x-s.vx*9,s.y-s.vy*9);x.stroke();
+      if(s.life>=s.max){shoot.p=null;shoot.next=t+rnd(5000,11000)}}}}
+  case 'fireflies':{const rgb=light?'150,175,30':'214,245,120';return{density:.45,
+    init(p,f,W,H){Object.assign(p,{x:rnd(0,W),y:rnd(H*.1,H),vx:rnd(-.3,.3),vy:rnd(-.3,.3),s:rnd(7,13),ph:rnd(0,6.3),sp:rnd(.0015,.0035)})},
+    step(p,k,W,H){p.vx=Math.max(-.45,Math.min(.45,p.vx+rnd(-.04,.04)*k));p.vy=Math.max(-.4,Math.min(.4,p.vy+rnd(-.04,.04)*k));
+      p.x+=p.vx*k;p.y+=p.vy*k;if(p.x<-20)p.x=W+20;if(p.x>W+20)p.x=-20;if(p.y<-20)p.y=H+20;if(p.y>H+20)p.y=-20;return true},
+    draw(x,p,t){const b=Math.max(0,Math.sin(t*p.sp+p.ph)),o=.15+.85*b*b;glow(x,rgb,p.x,p.y,p.s,o*.9);x.globalAlpha=o;x.fillStyle=light?'#5f7a10':'#fbffd8';x.beginPath();x.arc(p.x,p.y,1.3,0,6.3);x.fill()}}}
+  case 'embers':return{density:1.2,
+    init(p,f,W,H){Object.assign(p,{x:rnd(0,W),y:f?rnd(H*.3,H):H+rnd(5,40),vy:-rnd(.35,1),vx:rnd(-.15,.15),w:rnd(0,6.3),vw:rnd(.02,.05),s:rnd(7,13),ph:rnd(0,6.3),h:H})},
+    step(p,k,W,H){p.w+=p.vw*k;p.y+=p.vy*k;p.x+=(p.vx+Math.sin(p.w)*.35)*k;return p.y>-20},
+    draw(x,p,t){const life=Math.max(0,Math.min(1,.25+p.y/(p.h||1))),fl=.75+.25*Math.sin(t*.012+p.ph),o=life*fl;
+      glow(x,'255,120,30',p.x,p.y,p.s,o*.8);x.globalAlpha=o;x.fillStyle='#ffd9a0';x.beginPath();x.arc(p.x,p.y,1.1,0,6.3);x.fill()}};
+  case 'dust':{const rgb=light?'196,146,40':'255,214,140';return{density:.9,
+    init(p,f,W,H){Object.assign(p,{x:rnd(0,W),y:rnd(0,H),vx:rnd(-.12,.12),vy:rnd(-.1,.06),s:rnd(3,7),ph:rnd(0,6.3),sp:rnd(.0008,.002)})},
+    step(p,k,W,H){p.x+=p.vx*k;p.y+=p.vy*k;if(p.x<-10)p.x=W+10;if(p.x>W+10)p.x=-10;if(p.y<-10)p.y=H+10;if(p.y>H+10)p.y=-10;return true},
+    draw(x,p,t){const o=.25+.6*(.5+.5*Math.sin(t*p.sp+p.ph));glow(x,rgb,p.x,p.y,p.s,o)}}}
+  }
+  return null;
+}
+// run one effect on a canvas until alive() says stop or the canvas leaves the page
+function fxLoop(cv,kind,alive,opts={}){
+  const K=fxKind(kind,!!opts.light);if(!K)return;
+  const x=cv.getContext('2d');
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){x.clearRect(0,0,cv.width,cv.height);return}
+  const dpr=Math.min(2,devicePixelRatio||1),dim=opts.dim||1;let W=0,H=0;
+  const size=()=>{W=cv.clientWidth;H=cv.clientHeight;cv.width=Math.max(1,W*dpr);cv.height=Math.max(1,H*dpr);x.setTransform(dpr,0,0,dpr,0,0)};size();
+  const n=Math.round(Math.max(10,Math.min(70,W*H/9000*K.density))*(opts.scale||1)),ps=[];
+  for(let i=0;i<n;i++){const p={};K.init(p,true,W,H);ps.push(p)}
   let last=performance.now();
   const tick=t=>{
-    if(!alive()||!cv.isConnected){x.clearRect(0,0,W,H);return}
+    if(!alive()||!cv.isConnected){x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);return}
     if(document.hidden){last=t;return requestAnimationFrame(tick)}
     const k=Math.min(3,(t-last)/16.7);last=t;
-    if(cv.clientWidth!==W||cv.clientHeight!==H)size();
-    x.clearRect(0,0,W,H);
-    for(const p of ps){p.w+=p.vw*k;p.a+=p.va*k;p.y+=p.vy*k;p.x+=(p.vx+Math.sin(p.w)*.45)*k;
-      if(p.y>H+20||p.x>W+20)Object.assign(p,mk(true),R()<.3?{x:-15,y:R()*H*.5}:{});
-      x.save();x.translate(p.x,p.y);x.rotate(p.a);x.scale(1,Math.abs(Math.cos(p.w))*.7+.3);drawPetal(x,p.s,p.c,p.o);x.restore()}
-    requestAnimationFrame(tick)};
+    if(cv.clientWidth!==W||cv.clientHeight!==H){size();ps.forEach(p=>K.init(p,true,W,H))}
+    x.globalAlpha=1;x.clearRect(0,0,W,H);
+    for(const p of ps){if(!K.step(p,k,W,H))K.init(p,false,W,H);x.save();x.globalAlpha=1;K.draw(x,p,t);x.restore()}
+    if(K.extra){x.save();K.extra(x,t,k,W,H);x.restore()}
+    if(dim<1){x.globalCompositeOperation='destination-in';x.globalAlpha=dim;x.fillRect(0,0,W,H);x.globalCompositeOperation='source-over'}
+    x.globalAlpha=1;requestAnimationFrame(tick)};
   requestAnimationFrame(tick);
 }
-let petalRun=0;
-function startPetals(){
-  const cv=document.querySelector('.case canvas.petals'),run=++petalRun;if(!cv)return;
-  petalLoop(cv,()=>run===petalRun);
+// walls light enough that white snow or stars would vanish on them
+const LIGHT_WALLS=new Set(['white','sage','blush','marble','sakura','plaster']);
+let shelfFxRun=0;
+function startShelfFx(){
+  const run=++shelfFxRun,cv=document.querySelector('.case canvas.fx');if(!cv)return;
+  fxLoop(cv,cv.dataset.fx,()=>run===shelfFxRun,{light:cv.dataset.light==='1'});
 }
-// petals over every screen, for the app themes marked with them
-let appPetalRun=0;
-function startAppPetals(){
-  const run=++appPetalRun,on=!!(APP_THEMES[S.theme]||[])[11];let cv=document.getElementById('apppetals');
-  if(!on){if(cv)cv.remove();return}
-  if(!cv){cv=document.createElement('canvas');cv.id='apppetals';cv.setAttribute('aria-hidden','true');$('#app').appendChild(cv)}
-  petalLoop(cv,()=>run===appPetalRun,{count:20,dim:.8});
+// the app theme's own effect, unless the reader picked another (or none) for that theme
+const appFx=()=>{const own=(S.fxBy||{})[S.theme];if(own==='none')return '';return fxOf(own)||fxOf((APP_THEMES[S.theme]||APP_THEMES.classic)[11])};
+const isLightBg=hex=>{const [r,g,b]=hex2rgb(hex);return .299*r+.587*g+.114*b>150};
+let appFxRun=0;
+function startAppFx(){
+  const run=++appFxRun,kind=appFx(),old=document.getElementById('appfx');
+  if(old)old.remove();                       // a fresh canvas each time, so the stopped effect can't touch the new one
+  if(!kind)return;
+  const cv=document.createElement('canvas');cv.id='appfx';cv.setAttribute('aria-hidden','true');$('#app').appendChild(cv);
+  fxLoop(cv,kind,()=>run===appFxRun,{scale:.55,dim:.85,light:isLightBg((APP_THEMES[S.theme]||APP_THEMES.classic)[2])});
 }
 // shrink each plain spine's title until all of it fits; a long author name falls back to the surname
 function fitSpines(){
@@ -1209,7 +1318,7 @@ function shelfHTML(list){
     return `<div class="spine${pl?' pl':''}${sel(b)}" data-id="${b.id}" title="${esc(b.title)}" style="width:${spineW(b)}px;height:${h}px;${tf(b)}${spineBg(b)}">${pl?`<span class="st">${esc(b.title)}</span><span class="sb">${esc((b.author||'').split(',')[0].trim())}</span>`:`<span class="st">${esc(b.title.slice(0,20))}</span><span class="sa">${esc(lastName(b).slice(0,9))}</span>`}</div>`;
   };
   const lc=LIGHTC[sh.lightColor]||LIGHTC.warm, fl=FLAMES[sh.flame]||FLAMES.warm, dim=sh.dim?`linear-gradient(rgba(0,0,0,${sh.dim}),rgba(0,0,0,${sh.dim})),`:'';
-  return `<div class="case" style="background:${dim}${wallCss(sh.wall)};border:${FRAMES[sh.frame]||'0'};--f1:${fl[0]};--f2:${fl[1]};--f3:${fl[2]}">${sh.petals?'<canvas class="petals" aria-hidden="true"></canvas>':''}${sh.drape?`<div class="drape" style="background-image:${drapeSvg(sh.drapeColor)}"></div>`:''}${rows.map((r,i)=>
+  return `<div class="case" style="background:${dim}${wallCss(sh.wall)};border:${FRAMES[sh.frame]||'0'};--f1:${fl[0]};--f2:${fl[1]};--f3:${fl[2]}">${(fxOf(sh.fx)||fxOf(sh.petals))?`<canvas class="fx" data-fx="${fxOf(sh.fx)||fxOf(sh.petals)}" data-light="${LIGHT_WALLS.has(sh.wall)?1:0}" aria-hidden="true"></canvas>`:''}${sh.drape?`<div class="drape" style="background-image:${drapeSvg(sh.drapeColor)}"></div>`:''}${rows.map((r,i)=>
     `<div class="shelf${edit&&selRow===i?' selrow':''}" data-row="${i}" style="height:${sh.rowH}px">${r.map(unit).join('')}<div class="sp-gap"></div>${(byRow[i]||[]).map(o=>{const [w,h]=objSize(o.k);return `<div class="deco" data-obj="${o.id}" style="width:${w}px;height:${h}px">${objImg(o.k)}${flames(o.k)}</div>`}).join('')}</div><div class="ledge" style="background:${LEDGES[sh.ledge].css}"></div>${sh.lights?lightsHTML(sh,lc):''}`).join('')}</div>`;
 }
 
@@ -1304,7 +1413,7 @@ function renderEditUI(){
     hint='Dress the wall and the ledges';
     const lc=LEDGES[sh.ledge].css;
     const sw=(a,k,n,bg,l,act,plus)=>`<button class="sw${on(act)}" data-a="${a}" data-v="${k}"><i style="background:${bg};--l:${l}">${plus?'<em>+</em>':''}</i>${esc(n)}</button>`;
-    const isOn=t=>['wall','ledge','lights','drape'].every(f=>sh[f]===t[f])&&!!sh.petals===!!t.petals&&(!t.lights||sh.lightColor===t.lightColor)&&(!t.drape||sh.drapeColor===t.drapeColor);
+    const isOn=t=>['wall','ledge','lights','drape'].every(f=>sh[f]===t[f])&&(fxOf(sh.fx)||'none')===(fxOf(t.fx)||'none')&&(!t.lights||sh.lightColor===t.lightColor)&&(!t.drape||sh.drapeColor===t.drapeColor);
     const items=themeTab==='themes'?Object.entries(THEMES).filter(([k,t])=>themeCat==='All'||t.g===themeCat).map(([k,t])=>sw('theme',k,t.n,WALLS[t.wall].css,LEDGES[t.ledge].css,isOn(t))):
       themeTab==='wall'?Object.entries(WALLS).map(([k,w])=>sw('wall',k,w.n,w.css,lc,sh.wall===k)).concat(sh.customWall?[sw('wall','custom','My picture',wallCss('custom'),lc,sh.wall==='custom')]:[],[sw('pickwall','',sh.customWall?'Change picture':'My picture','#ffffff14','transparent',false,true)]):
       Object.entries(LEDGES).map(([k,l])=>sw('ledge',k,l.n,wallCss(sh.wall),l.css,sh.ledge===k));
@@ -1313,8 +1422,9 @@ function renderEditUI(){
   }else{
     hint='Shape the bookcase';
     const row=(label,key,opts)=>`<div class="prow"><span>${label}</span>${opts.map(([v,l])=>chip('set',key+'='+v,l,String(sh[key])===String(v))).join('')}</div>`;
-    p=`<div class="prow"><span>Ledges</span>${chip('rows',-1,'−')}<b>${sh.rows}</b>${chip('rows',1,'+')}${chip('lights','','String lights',sh.lights)}${chip('drape','','Curtain',sh.drape)}${chip('petals','','Petals',sh.petals)}</div>`+
+    p=`<div class="prow"><span>Ledges</span>${chip('rows',-1,'−')}<b>${sh.rows}</b>${chip('rows',1,'+')}${chip('lights','','String lights',sh.lights)}${chip('drape','','Curtain',sh.drape)}</div>`+
       row('Books show','bookFace',[['spines','Spines'],['covers','Covers']])+
+      row('Effect','fx',[['none','None'],...Object.entries(FX)])+
       row('Spines','spineStyle',[['plain','Book colour'],['art','Cover art'],['colour','Decorated']])+
       row('Ledge height','rowH',[[152,'Short'],[176,'Normal'],[210,'Tall'],[250,'Extra tall']])+
       row('Lights','lightColor',Object.keys(LIGHTC).map(k=>[k,`<i class="lsw" style="background:${LIGHTC[k][0]};color:${LIGHTC[k][0]}"></i>${k[0].toUpperCase()+k.slice(1)}`]))+
@@ -1365,7 +1475,6 @@ async function act(a,v){
     if(/^(lightColor|lightStyle|flame)$/.test(k)){save();vLibrary();revealLights(k==='flame');return}}
   else if(a==='lights'){sh.lights=!sh.lights;save();vLibrary();if(sh.lights)revealLights(false);return}
   else if(a==='drape')sh.drape=!sh.drape;
-  else if(a==='petals')sh.petals=!sh.petals;
   save();vLibrary();
 }
 
@@ -1795,7 +1904,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;toast('Installed')})
 // the visible page height (not the keyboard-shrunk one), so the tab bar sits on the real bottom edge
 (()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
   fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
-const APP_VERSION='10 Dec 2026 · 16';   // shown in Profile, so you can tell which version a phone has
+const APP_VERSION='10 Dec 2026 · 17';   // shown in Profile, so you can tell which version a phone has
 if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
@@ -1992,24 +2101,24 @@ async function shelfCanvas(){
 /* ---------- app colour themes: [name, about, bg, card, card2, text, muted, line, accent, text on accent, gold] ---------- */
 const APP_THEMES={
   classic:['Classic','Oxblood and dark academia.','#241a16','#30231d','#3d2d25','#f4eadb','#a8937f','#4d3a2f','#b3474d','#fff5ea','#e8bd4f'],
-  midnight:['Midnight','True black, for OLED screens.','#000000','#161618','#1f1f22','#f2f2f2','#8a8a90','#2a2a2e','#ffc933','#000000','#ffc933'],
+  midnight:['Midnight','True black, for OLED screens, with soft rain.','#000000','#161618','#1f1f22','#f2f2f2','#8a8a90','#2a2a2e','#ffc933','#000000','#ffc933','rain'],
   white:['White','Clean white paper and black ink.','#ffffff','#f3f1ee','#e8e5e0','#1b1a19','#77726b','#d9d5cf','#1b1a19','#ffffff','#c9962a'],
   rose:['Rose Court','Blush paper, plum ink and gold.','#f8e9e6','#f1dad6','#e9cbc6','#3d1f33','#8c6878','#dbb8b4','#7a2f52','#fff3f0','#c08a2e'],
-  moonlit:['Moonlit','Deep violet and moonlight.','#17132b','#221c3d','#2d264e','#ece8ff','#9a92c4','#3a3263','#8f7cf0','#ffffff','#d9c8ff'],
+  moonlit:['Moonlit','Deep violet and moonlight, with twinkling stars.','#17132b','#221c3d','#2d264e','#ece8ff','#9a92c4','#3a3263','#8f7cf0','#ffffff','#d9c8ff','stars'],
   matcha:['Berry Matcha','Matcha cream and strawberry red.','#eef0dc','#e2e6c8','#d5dbb6','#2f3a22','#75805f','#c3caa3','#c8414e','#fff6f2','#8aa14a'],
-  evergreen:['Evergreen','Pine green, cranberry and gold.','#10221b','#193027','#223d32','#eef3e6','#8fa896','#2f4c40','#b03a48','#fff3ee','#e0b85a'],
-  witching:['Witching Hour','Black violet, pumpkin and candle gold.','#16101f','#21182e','#2c213c','#f1e7f5','#9c88ad','#3b2d4f','#e07a2a','#1a0f05','#f0c060'],
-  maple:['Maple','Oat paper, rust orange and chestnut.','#f3e8d6','#eadcc4','#e0cfb2','#3c2415','#8a6b52','#d1bc9c','#c0561f','#fff4e8','#a8742a'],
-  wisteria:['Wisteria','Lilac paper, wisteria violet and sage.','#efe9f8','#e3daf2','#d6cbea','#2f2545','#7c6f99','#c8bbe0','#7a5cc4','#ffffff','#7f9a6a'],
-  golden:['Golden Hour','Pale gold, old gold and ivy green.','#f6eccb','#eee0b4','#e4d39c','#3a3014','#857745','#d6c489','#a8842a','#fffbe8','#55703a'],
-  valentine:['Valentine','Rose pink, crimson and leaf green.','#fbe3e8','#f6d0d8','#efbcc7','#4a1522','#96606c','#e4a9b6','#c22a4a','#fff0f3','#4f8a4a'],
-  sakura:['Sakura','Plum black and blossom pink, with falling petals.','#1c1118','#291a24','#362230','#f8e8ef','#b08a9c','#48303f','#e889ad','#2a0f1c','#f0a850',true],
-  blossom:['Sakura Blossom','Petal pink and plum, with falling petals.','#fdf0f4','#f9e2ea','#f3d2de','#4a1f33','#9a6b80','#ebc4d1','#d4608c','#ffffff','#c9962a',true]};
+  evergreen:['Evergreen','Pine green, cranberry and gold, with falling snow.','#10221b','#193027','#223d32','#eef3e6','#8fa896','#2f4c40','#b03a48','#fff3ee','#e0b85a','snow'],
+  witching:['Witching Hour','Black violet, pumpkin and candle gold, with rising embers.','#16101f','#21182e','#2c213c','#f1e7f5','#9c88ad','#3b2d4f','#e07a2a','#1a0f05','#f0c060','embers'],
+  maple:['Maple','Oat paper, rust orange and chestnut, with falling leaves.','#f3e8d6','#eadcc4','#e0cfb2','#3c2415','#8a6b52','#d1bc9c','#c0561f','#fff4e8','#a8742a','leaves'],
+  wisteria:['Wisteria','Lilac paper, wisteria violet and sage, with drifting blossoms.','#efe9f8','#e3daf2','#d6cbea','#2f2545','#7c6f99','#c8bbe0','#7a5cc4','#ffffff','#7f9a6a','wisteria'],
+  golden:['Golden Hour','Pale gold, old gold and ivy green, with floating golden dust.','#f6eccb','#eee0b4','#e4d39c','#3a3014','#857745','#d6c489','#a8842a','#fffbe8','#55703a','dust'],
+  valentine:['Valentine','Rose pink, crimson and leaf green, with falling rose petals.','#fbe3e8','#f6d0d8','#efbcc7','#4a1522','#96606c','#e4a9b6','#c22a4a','#fff0f3','#4f8a4a','roses'],
+  sakura:['Sakura','Plum black and blossom pink, with falling petals.','#1c1118','#291a24','#362230','#f8e8ef','#b08a9c','#48303f','#e889ad','#2a0f1c','#f0a850','petals'],
+  blossom:['Sakura Blossom','Petal pink and plum, with falling petals.','#fdf0f4','#f9e2ea','#f3d2de','#4a1f33','#9a6b80','#ebc4d1','#d4608c','#ffffff','#c9962a','petals']};
 function applyAppTheme(){
   const t=APP_THEMES[S.theme]||APP_THEMES.classic,[, ,bg,card,card2,fg,muted,line,accent,accentfg,gold]=t,st=document.documentElement.style;
   Object.entries({bg,card,card2,fg,muted,line,accent,accentfg,yellow:gold,blue:accent,nav:card2+'e6',seg:line,sheet:card}).forEach(([k,v])=>st.setProperty('--'+k,v));
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=bg;
-  startAppPetals();
+  startAppFx();
 }
 
 /* ---------- small helpers for the redesigned screens ---------- */
@@ -2260,9 +2369,13 @@ function vTheme(){
   const v=$('#view'),cur=APP_THEMES[S.theme]?S.theme:'classic';
   v.innerHTML=`<div class="phead"><button class="back" id="pb" aria-label="Back">‹</button><h1 class="title">Theme</h1><span></span></div>
     <p class="muted" style="font-size:13px;margin:0 0 12px">Changes the colours of the app. Your bookcases keep their own.</p>
+    <div class="sec" style="margin-top:0">Moving effect for ${esc((APP_THEMES[cur])[0])}</div>
+    <div class="fchips" style="flex-wrap:wrap;margin:0 0 16px">${(()=>{const own=fxOf(APP_THEMES[cur][11]),sel=(S.fxBy||{})[cur]||'';
+      return [['',own?`Theme's own · ${FX[own]}`:"Theme's own · none"],['none','None'],...Object.entries(FX)].map(([k,l])=>`<button class="fchip2${sel===k?' on':''}" data-fxp="${k}">${esc(l)}</button>`).join('')})()}</div>
     ${Object.entries(APP_THEMES).map(([k,t])=>`<button class="thcard${cur===k?' on':''}" data-th="${k}"><span class="thsw" style="background:${t[2]}"><i style="width:9px;height:22px;background:${t[8]}"></i><i style="flex:1;height:4px;background:${t[5]};box-shadow:0 8px 0 ${t[6]},0 -8px 0 ${t[10]}"></i></span><span><b>${t[0]}</b>${t[1]}</span></button>`).join('')}`;
   $('#pb').onclick=()=>{page=null;render()};
   v.querySelectorAll('[data-th]').forEach(x=>x.onclick=()=>{S.theme=x.dataset.th;applyAppTheme();save();repaintPage()});
+  v.querySelectorAll('[data-fxp]').forEach(x=>x.onclick=()=>{S.fxBy=S.fxBy||{};const k=x.dataset.fxp;if(k)S.fxBy[cur]=k;else delete S.fxBy[cur];startAppFx();save();repaintPage()});
 }
 
 /* ---------- share the shelf as an image: story, square or wallpaper ---------- */
