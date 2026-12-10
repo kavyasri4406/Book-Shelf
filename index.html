@@ -2885,13 +2885,17 @@ async function gRaw(q,cc){
   try{const j=await api('gbooks?q='+encodeURIComponent(q)+'&country='+cc);return j.items||[]}catch(e){if(e.status&&e.status!==404)return []}
   try{const r=await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=20&printType=books&country='+cc+'&q='+encodeURIComponent(q));return r.ok?((await r.json()).items||[]):[]}catch(e){return []}
 }
-const normT=t=>String(t||'').toLowerCase().replace(/\(.*?\)|:.*$/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const normT=t=>String(t||'').toLowerCase().replace(/\(.*?\)|\[.*?\]|:.*$/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 async function playPrice(b,cur){
   const [cc,code]=CUR_CC[cur]||CUR_CC['₹'],last=normT((b.author||'').split(',')[0]).split(' ').pop()||'';
   const priced=items=>items.filter(i=>{const r=(i.saleInfo||{}).retailPrice||(i.saleInfo||{}).listPrice;return r&&r.currencyCode===code&&r.amount>0});
+  const L=(b.lang||[]).map(x=>String(x).toLowerCase()),M={spa:'es',ger:'de',deu:'de',jpn:'ja',chi:'zh',zho:'zh',kor:'ko',por:'pt',dut:'nl',nld:'nl',swe:'sv',kan:'kn',mal:'ml',mar:'mr',ben:'bn',guj:'gu',pan:'pa',urd:'ur',ara:'ar',rus:'ru',ita:'it',tur:'tr',pol:'pl',fre:'fr',fra:'fr',hin:'hi',tam:'ta',tel:'te'};
+  const want=!L.length||L.some(x=>x==='en'||x==='eng')?'en':(M[L[0]]||L[0].slice(0,2));
   const pick=(items,isbnQ)=>priced(items).find(i=>{const v=i.volumeInfo||{};
     if(isbnQ&&(v.industryIdentifiers||[]).some(x=>x.identifier===b.isbn))return true;
-    const t=normT(v.title),bt=normT(b.title);if(!t||!bt||!(t===bt||t.startsWith(bt)||bt.startsWith(t)))return false;
+    if(v.language&&v.language.slice(0,2)!==want)return false;                       // not a translation
+    if(/\b(tamil|hindi|telugu|kannada|malayalam|marathi|bengali|spanish|edition espa|french|german|summary|study guide|workbook|illustrated|deluxe|collector|box set|boxed set|collection|omnibus|graphic)\b/i.test(v.title+' '+(v.subtitle||'')))return false;
+    const t=normT(v.title),bt=normT(b.title);if(!t||!bt||t!==bt)return false;
     return !last||(v.authors||[]).some(a=>normT(a).includes(last))});
   let hit=null;
   if(b.isbn)hit=pick(await gRaw('isbn:'+b.isbn,cc),true);
