@@ -59,6 +59,7 @@
   .shelfhead b{font:700 24px Georgia,"Times New Roman",serif;display:block}
   .shelfhead span{font-size:11px;color:var(--muted)}
   .case{--ledge:#1b1b1d;border-radius:10px;overflow:hidden;margin:0 -6px;position:relative}
+  #apppetals{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:15}
   .case canvas.petals{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
   .shelf{display:flex;align-items:flex-end;gap:1px;padding:14px 8px 0;height:176px;box-shadow:inset 0 -20px 22px -14px #000b;overflow:hidden;position:relative}
   .spine{flex:none;position:relative;writing-mode:vertical-rl;display:flex;align-items:center;justify-content:center;font:700 10px Georgia,serif;letter-spacing:.3px;color:#fff;border-radius:2px 2px 0 0;overflow:hidden;padding:6px 0;text-shadow:0 0 3px #000,0 1px 2px #000;cursor:pointer;white-space:nowrap;transition:transform .2s;transform-origin:bottom center}
@@ -1097,30 +1098,45 @@ function bindColourPicker(root,b,after){
   root.querySelectorAll('[data-spc]').forEach(el=>el.onclick=e=>{e.preventDefault();e.stopPropagation();setc(el.dataset.spc)});
   root.querySelectorAll('[data-spcin]').forEach(el=>{el.onclick=e=>e.stopPropagation();el.onchange=()=>setc(el.value)});
 }
-// cherry-blossom petals drifting down over the bookcase (Sakura themes, or Layout → Petals)
-let petalRun=0;
-function startPetals(){
-  const cv=document.querySelector('.case canvas.petals');const run=++petalRun;if(!cv)return;
+// cherry-blossom petals drifting down: over the bookcase (Sakura shelf themes, Layout → Petals) or the whole app (Sakura app themes)
+const PETAL_COLS=['#ffd1dc','#f7b6c8','#fbe3ea','#f29bb5','#fff4f7'];
+// one sakura petal: rounded sides, a notch at its outer tip, a deeper pink at its base
+function drawPetal(x,r,col,o){
+  x.globalAlpha=o;x.fillStyle=col;x.beginPath();
+  x.moveTo(0,r*.72);x.bezierCurveTo(-r*.95,r*.25,-r*.8,-r*.72,-r*.2,-r*.82);x.lineTo(0,-r*.56);x.lineTo(r*.2,-r*.82);x.bezierCurveTo(r*.8,-r*.72,r*.95,r*.25,0,r*.72);x.fill();
+  x.globalAlpha=o*.45;x.fillStyle='#e0718f';x.beginPath();x.ellipse(0,r*.45,r*.17,r*.26,0,0,6.3);x.fill();
+}
+function petalLoop(cv,alive,opts={}){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  const x=cv.getContext('2d'),dpr=Math.min(2,devicePixelRatio||1);let W=0,H=0;
+  const x=cv.getContext('2d'),dpr=Math.min(2,devicePixelRatio||1),R=Math.random,dim=opts.dim||1;let W=0,H=0;
   const size=()=>{W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0)};size();
-  const cols=['#ffd1dc','#f7b6c8','#fbe3ea','#f29bb5','#ffffff'],R=Math.random;
-  const mk=top=>({x:R()*W,y:top?-20-R()*H*.3:R()*H,s:6+R()*7,vy:.35+R()*.55,vx:.15+R()*.35,a:R()*6.3,va:(R()-.5)*.04,w:R()*6.3,vw:.02+R()*.03,c:cols[R()*cols.length|0],o:.6+R()*.35});
-  const ps=Array.from({length:Math.max(18,Math.min(45,Math.round(W*H/9000)))},()=>mk(false));
-  const draw=p=>{x.save();x.translate(p.x,p.y);x.rotate(p.a);x.scale(1,Math.abs(Math.cos(p.w))*.7+.3);x.globalAlpha=p.o;x.fillStyle=p.c;
-    const r=p.s;x.beginPath();x.moveTo(0,-r*.55);x.bezierCurveTo(r*.65,-r*.9,r*.8,r*.2,0,r*.6);x.bezierCurveTo(-r*.8,r*.2,-r*.65,-r*.9,0,-r*.55);x.fill();
-    x.globalAlpha=p.o*.5;x.fillStyle='#e07a9a';x.beginPath();x.moveTo(0,-r*.55);x.lineTo(r*.08,-r*.3);x.lineTo(-r*.08,-r*.3);x.fill();x.restore()};
+  const mk=top=>({x:R()*W,y:top?-20-R()*60:R()*H,s:6+R()*6,vy:.35+R()*.5,vx:.12+R()*.3,a:R()*6.3,va:(R()-.5)*.035,w:R()*6.3,vw:.02+R()*.03,c:PETAL_COLS[R()*PETAL_COLS.length|0],o:(.6+R()*.35)*dim});
+  const n=opts.count||Math.max(18,Math.min(45,Math.round(W*H/9000))),ps=Array.from({length:n},()=>mk(false));
   let last=performance.now();
   const tick=t=>{
-    if(run!==petalRun||!cv.isConnected)return;
+    if(!alive()||!cv.isConnected){x.clearRect(0,0,W,H);return}
     if(document.hidden){last=t;return requestAnimationFrame(tick)}
     const k=Math.min(3,(t-last)/16.7);last=t;
     if(cv.clientWidth!==W||cv.clientHeight!==H)size();
     x.clearRect(0,0,W,H);
     for(const p of ps){p.w+=p.vw*k;p.a+=p.va*k;p.y+=p.vy*k;p.x+=(p.vx+Math.sin(p.w)*.45)*k;
-      if(p.y>H+20||p.x>W+20)Object.assign(p,mk(true),R()<.3?{x:-15,y:R()*H*.6}:{});draw(p)}
+      if(p.y>H+20||p.x>W+20)Object.assign(p,mk(true),R()<.3?{x:-15,y:R()*H*.5}:{});
+      x.save();x.translate(p.x,p.y);x.rotate(p.a);x.scale(1,Math.abs(Math.cos(p.w))*.7+.3);drawPetal(x,p.s,p.c,p.o);x.restore()}
     requestAnimationFrame(tick)};
   requestAnimationFrame(tick);
+}
+let petalRun=0;
+function startPetals(){
+  const cv=document.querySelector('.case canvas.petals'),run=++petalRun;if(!cv)return;
+  petalLoop(cv,()=>run===petalRun);
+}
+// petals over every screen, for the app themes marked with them
+let appPetalRun=0;
+function startAppPetals(){
+  const run=++appPetalRun,on=!!(APP_THEMES[S.theme]||[])[11];let cv=document.getElementById('apppetals');
+  if(!on){if(cv)cv.remove();return}
+  if(!cv){cv=document.createElement('canvas');cv.id='apppetals';cv.setAttribute('aria-hidden','true');$('#app').appendChild(cv)}
+  petalLoop(cv,()=>run===appPetalRun,{count:20,dim:.8});
 }
 // shrink each plain spine's title until all of it fits; a long author name falls back to the surname
 function fitSpines(){
@@ -1774,7 +1790,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;toast('Installed')})
 // the visible page height (not the keyboard-shrunk one), so the tab bar sits on the real bottom edge
 (()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
   fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
-const APP_VERSION='10 Dec 2026 · 14';   // shown in Profile, so you can tell which version a phone has
+const APP_VERSION='10 Dec 2026 · 15';   // shown in Profile, so you can tell which version a phone has
 if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
@@ -1982,11 +1998,13 @@ const APP_THEMES={
   wisteria:['Wisteria','Lilac paper, wisteria violet and sage.','#efe9f8','#e3daf2','#d6cbea','#2f2545','#7c6f99','#c8bbe0','#7a5cc4','#ffffff','#7f9a6a'],
   golden:['Golden Hour','Pale gold, old gold and ivy green.','#f6eccb','#eee0b4','#e4d39c','#3a3014','#857745','#d6c489','#a8842a','#fffbe8','#55703a'],
   valentine:['Valentine','Rose pink, crimson and leaf green.','#fbe3e8','#f6d0d8','#efbcc7','#4a1522','#96606c','#e4a9b6','#c22a4a','#fff0f3','#4f8a4a'],
-  sakura:['Sakura','Plum black, blossom pink and lantern amber.','#1c1118','#291a24','#362230','#f8e8ef','#b08a9c','#48303f','#e889ad','#2a0f1c','#f0a850']};
+  sakura:['Sakura','Plum black and blossom pink, with falling petals.','#1c1118','#291a24','#362230','#f8e8ef','#b08a9c','#48303f','#e889ad','#2a0f1c','#f0a850',true],
+  blossom:['Sakura Blossom','Petal pink and plum, with falling petals.','#fdf0f4','#f9e2ea','#f3d2de','#4a1f33','#9a6b80','#ebc4d1','#d4608c','#ffffff','#c9962a',true]};
 function applyAppTheme(){
   const t=APP_THEMES[S.theme]||APP_THEMES.classic,[, ,bg,card,card2,fg,muted,line,accent,accentfg,gold]=t,st=document.documentElement.style;
   Object.entries({bg,card,card2,fg,muted,line,accent,accentfg,yellow:gold,blue:accent,nav:card2+'e6',seg:line,sheet:card}).forEach(([k,v])=>st.setProperty('--'+k,v));
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=bg;
+  startAppPetals();
 }
 
 /* ---------- small helpers for the redesigned screens ---------- */
