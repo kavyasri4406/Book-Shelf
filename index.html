@@ -466,6 +466,15 @@ function startReread(b){
 }
 // every finished read, rereads included, as [{b,date}]
 const allFinishes=()=>S.books.flatMap(b=>(b.reads||[]).map(r=>({b,date:r.finished||''})).concat(b.status==='finished'&&b.finished?[{b,date:b.finished}]:[]));
+// pages and time for a period: logged sessions, plus the rest of every book finished in it (books marked finished without logging still count)
+function readTotals(inP){
+  const ss=S.sessions.filter(x=>x.date&&inP(x.date)),fins=allFinishes().filter(f=>f.date&&inP(f.date));
+  const sp={};ss.forEach(x=>sp[x.bookId]=(sp[x.bookId]||0)+(x.pages||0));
+  const extra=[];fins.forEach(f=>{const have=sp[f.b.id]||0,more=Math.max(0,(f.b.pages||0)-have);sp[f.b.id]=Math.max(0,have-(f.b.pages||0));if(more)extra.push({date:f.date,pages:more})});
+  const logP=S.sessions.reduce((a,x)=>a+(x.pages||0),0),logM=S.sessions.reduce((a,x)=>a+(x.minutes||0),0),r=logP>=50?logM/logP:0,pace=r>=.3&&r<=5?r:1.2;
+  const logged=ss.reduce((a,x)=>a+(x.pages||0),0),more=extra.reduce((a,e)=>a+e.pages,0);
+  return {ss,extra,pages:logged+more,mins:Math.round(ss.reduce((a,x)=>a+(x.minutes||0),0)+more*pace),est:more>0};
+}
 function setStatus(b,st){
   b.status=st;
   if(st==='finished'){b.finished=today();if(b.pages)b.current=b.pages}
@@ -1616,13 +1625,13 @@ function sChart(range){
   else{const n=range==='year'?12:Math.max(6,Math.min(36,S.sessions.length?(now.getFullYear()-new Date(S.sessions.map(s=>s.date).sort()[0]).getFullYear())*12+now.getMonth()-new Date(S.sessions.map(s=>s.date).sort()[0]).getMonth()+1:6));
     for(let i=n-1;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);buckets.push({k:dkey(d).slice(0,7),l:d.toLocaleString('en',{month:'short'})})};filter=s=>s.date.slice(0,7)}
   const range0=buckets[0].k;
-  const inR=S.sessions.filter(s=>filter(s)>=range0);
-  buckets.forEach(b=>b.p=inR.filter(s=>filter(s)===b.k).reduce((a,s)=>a+s.pages,0));
+  const T=readTotals(d=>filter({date:d})>=range0),inR=T.ss;
+  buckets.forEach(b=>b.p=inR.filter(s=>filter(s)===b.k).reduce((a,s)=>a+(s.pages||0),0)+T.extra.filter(e=>filter(e)===b.k).reduce((a,e)=>a+e.pages,0));
   const max=Math.max(1,...buckets.map(b=>b.p));
-  const pages=inR.reduce((a,s)=>a+s.pages,0),mins=inR.reduce((a,s)=>a+s.minutes,0);
+  const pages=T.pages,mins=T.mins;
   const fin=allFinishes().filter(f=>f.date&&(range==='all'||(range==='year'?f.date.slice(0,4)===String(now.getFullYear()):f.date>=buckets[0].k))).length;
   const active=new Set(inR.map(s=>s.date)).size;
-  $('#sv').innerHTML=`<div class="tiles"><div class="tile"><b>${pages}</b><span>pages read</span></div><div class="tile"><b>${Math.floor(mins/60)}h ${mins%60}m</b><span>time reading</span></div><div class="tile"><b>${fin}</b><span>books finished</span></div><div class="tile"><b>${active?Math.round(pages/active):0}</b><span>pages / reading day</span></div></div>
+  $('#sv').innerHTML=`<div class="tiles"><div class="tile"><b>${pages}</b><span>pages read</span></div><div class="tile"><b>${T.est?'≈ ':''}${Math.floor(mins/60)}h ${mins%60}m</b><span>time reading${T.est?' (est.)':''}</span></div><div class="tile"><b>${fin}</b><span>books finished</span></div><div class="tile"><b>${active?Math.round(pages/active):0}</b><span>pages / reading day</span></div></div>
     <div class="muted" style="font-size:12px">Pages ${range==='month'?'per day (last 30 days)':'per month'}</div>
     <div class="chart">${buckets.map(b=>`<i title="${b.p}" style="height:${b.p/max*100}%;${b.p?'':'opacity:.25'}"></i>`).join('')}</div>
     <div class="xl"><span>${buckets[0].l}</span><span>${buckets[buckets.length-1].l}</span></div>`;
@@ -1714,9 +1723,8 @@ function sWrap(){
 function sYearWrap(){
   const y=String(new Date().getFullYear());
   const fin=allFinishes().filter(f=>f.date.startsWith(y)).map(f=>f.b);
-  const ss=S.sessions.filter(s=>s.date.startsWith(y));
-  const pages=ss.reduce((a,s)=>a+(s.pages||0),0),mins=ss.reduce((a,s)=>a+(s.minutes||0),0),days=new Set(ss.map(s=>s.date));
-  const months=Array(12).fill(0);ss.forEach(s=>months[+s.date.slice(5,7)-1]+=s.pages||0);
+  const T=readTotals(d=>d.startsWith(y)),ss=T.ss,pages=T.pages,mins=T.mins,days=new Set(ss.map(s=>s.date));
+  const months=Array(12).fill(0);ss.forEach(s=>months[+s.date.slice(5,7)-1]+=s.pages||0);T.extra.forEach(e=>months[+e.date.slice(5,7)-1]+=e.pages);
   const mx=Math.max(...months),busy=mx?new Date(+y,months.indexOf(mx),1).toLocaleString('en',{month:'long'}):'–';
   const au={};fin.forEach(b=>{if(b.author)au[b.author]=(au[b.author]||0)+1});
   const top=Object.entries(au).sort((a,b)=>b[1]-a[1])[0];
@@ -1727,7 +1735,7 @@ function sYearWrap(){
     <div class="tiles">
       <div class="tile"><b>${fin.length}</b><span>books finished${S.goal?` of ${S.goal}`:''}</span></div>
       <div class="tile"><b>${pages.toLocaleString()}</b><span>pages read</span></div>
-      <div class="tile"><b>${Math.round(mins/60)}h</b><span>spent reading</span></div>
+      <div class="tile"><b>${T.est?'≈ ':''}${hm(mins)}</b><span>spent reading${T.est?' (est.)':''}</span></div>
       <div class="tile"><b>${days.size}</b><span>reading days</span></div>
       <div class="tile"><b>${bestStreak([...days])}</b><span>longest streak (days)</span></div>
       <div class="tile"><b style="font-size:19px">${busy}</b><span>busiest month</span></div></div>
@@ -1942,7 +1950,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;toast('Installed')})
 // the visible page height (not the keyboard-shrunk one), so the tab bar sits on the real bottom edge
 (()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
   fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
-const APP_VERSION='10 Dec 2026 · 18';   // shown in Profile, so you can tell which version a phone has
+const APP_VERSION='10 Dec 2026 · 19';   // shown in Profile, so you can tell which version a phone has
 if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
@@ -2477,13 +2485,12 @@ const monthName=m=>new Date(+m.slice(0,4),+m.slice(5,7)-1,1).toLocaleString('en'
 const shiftMonth=(m,n)=>monthKey(new Date(+m.slice(0,4),+m.slice(5,7)-1+n,1));
 function monthStats(m){
   const fin=allFinishes().filter(f=>f.date.startsWith(m)).map(f=>f.b);
-  const ss=S.sessions.filter(s=>String(s.date||'').startsWith(m));
-  const pages=ss.reduce((a,s)=>a+(s.pages||0),0),mins=ss.reduce((a,s)=>a+(s.minutes||0),0),days=[...new Set(ss.map(s=>s.date))];
+  const T=readTotals(d=>d.startsWith(m)),ss=T.ss,pages=T.pages,mins=T.mins,days=[...new Set(ss.map(s=>s.date))];
   const read=[...new Set(ss.map(s=>s.bookId))].map(book).filter(Boolean);
   const seen=new Set(),books=fin.concat(read).filter(b=>!seen.has(b.id)&&seen.add(b.id));
   const perDay={};ss.forEach(s=>perDay[s.date]=(perDay[s.date]||0)+(s.pages||0));
   const best=Object.entries(perDay).sort((a,b)=>b[1]-a[1])[0];
-  return {m,fin,read,books,pages,mins,days:days.length,streak:days.length?bestStreak(days):0,genre:topGenre(fin.length?fin:read),
+  return {m,fin,read,books,pages,mins,est:T.est,days:days.length,streak:days.length?bestStreak(days):0,genre:topGenre(fin.length?fin:read),
     fav:fin.filter(b=>b.rating).sort((a,b)=>b.rating-a.rating)[0]||null,bestDay:best&&best[1]?{date:best[0],pages:best[1]}:null};
 }
 const hm=mins=>mins>=60?`${Math.floor(mins/60)}h ${mins%60}m`:`${mins}m`;
@@ -2495,7 +2502,7 @@ function sMonthWrap(){
     ${st.books.length||st.pages?`<div class="tiles">
       <div class="tile"><b>${st.fin.length}</b><span>book${st.fin.length===1?'':'s'} finished</span></div>
       <div class="tile"><b>${st.pages.toLocaleString()}</b><span>pages read</span></div>
-      <div class="tile"><b>${hm(st.mins)}</b><span>spent reading</span></div>
+      <div class="tile"><b>${st.est?'≈ ':''}${hm(st.mins)}</b><span>spent reading${st.est?' (est.)':''}</span></div>
       <div class="tile"><b>${st.days}</b><span>reading day${st.days===1?'':'s'}</span></div>
       <div class="tile"><b style="font-size:${st.genre&&st.genre.length>10?16:20}px">${esc(st.genre||'–')}</b><span>top genre</span></div>
       <div class="tile"><b>${st.streak}</b><span>best streak (days)</span></div></div>
@@ -2536,7 +2543,7 @@ async function monthCardCanvas(m,withCovers){
     var after=top+rows*(ch+gap)+30;
   }else var after=520;
   // stat tiles
-  const tiles=[[st.fin.length,st.fin.length===1?'book finished':'books finished'],[st.pages.toLocaleString(),'pages read'],[hm(st.mins),'spent reading'],
+  const tiles=[[st.fin.length,st.fin.length===1?'book finished':'books finished'],[st.pages.toLocaleString(),'pages read'],[(st.est?'≈ ':'')+hm(st.mins),st.est?'spent reading (est.)':'spent reading'],
     [st.days,st.days===1?'reading day':'reading days'],[st.genre||'–','top genre'],[st.streak,'best streak (days)']];
   const tw=(W-120-30)/2,th=150;
   tiles.forEach(([v,l],i)=>{const tx=60+(i%2)*(tw+30),ty=after+Math.floor(i/2)*(th+24);
