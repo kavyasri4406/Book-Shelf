@@ -651,11 +651,10 @@ function addFromResult(o,st){
   const b={id:uid(),title:o.title,author:o.author||'',cover:o.cover||'',pages:o.pages||0,current:0,status:'want',added:today(),isbn:o.isbn||'',
     year:o.year||'',publisher:o.publisher||'',lang:o.lang||[],subjects:o.subjects||[],ratingAvg:o.rating||0,authorKey:o.authorKey||'',work:o.work||''};
   if(o.desc)b.desc=o.desc.slice(0,900);
-  const wish=st==='wish';if(wish){st='want';b.wish={price:'',added:today()}}
+  const wish=st==='wish';if(wish){st='want';b.wish={added:today()}}
   S.books.push(b);setStatus(b,st);if(st==='reading')S.currentId=b.id;
-  if(curLib().wish){if(!b.wish)b.wish={price:'',added:today()}}
-  else if(!curLib().books.includes(b.id))curLib().books.push(b.id);   // a new book goes on the library that is open, and only there
-  save();closeModal();toast(wish||curLib().wish?'Added to your wishlist':'Added to your library');
+  if(!curLib().books.includes(b.id))curLib().books.push(b.id);   // a new book goes on the library that is open, and only there
+  save();closeModal();toast(wish?'Added to your wishlist':'Added to your library');
   if(page&&(page.type==='author'||page.type==='subject'))repaintPage();else render();
 }
 function bookSheet(o){
@@ -958,9 +957,11 @@ function pickImage(maxDim,type,cb,cut){
 let edit=false, tool='objects', selBook=null, selRow=0, objCat='Plants & Vases', themeTab='themes', themeCat='All', rowCount=3, drag=null, dragJust=false;
 function ensure(){
   S.custom=S.custom||[];S.upNext=S.upNext||[];
+  S.books.forEach(b=>{if(b.wish&&'price' in b.wish){if(+b.wish.price>0&&!b.price)b.price=+b.wish.price;delete b.wish.price}});   // prices live on the book now
+  // an earlier version made the wishlist a library of its own; its books are marked on the books, so the extra library goes
+  if(S.libs&&S.libs.some(l=>l.wish)){S.libs=S.libs.filter(l=>!l.wish);delete S.wishLib}
   S.libs=S.libs&&S.libs.length?S.libs:[{id:'main',name:'My library',books:S.books.map(b=>b.id)}];
   S.libs.forEach(l=>{if(l.all){const inOther=new Set(S.libs.filter(o=>o!==l).flatMap(o=>o.books||[]));l.books=S.books.filter(b=>!inOther.has(b.id)).map(b=>b.id);delete l.all}l.books=l.books||[]});
-  if(!S.wishLib&&!S.libs.some(l=>l.wish)){S.libs.push({id:'wish',name:'Wishlist',wish:true,books:[],shelf:null,place:{}});S.wishLib=1}
   if(!S.libs.some(l=>l.id===S.activeLib))S.activeLib=S.libs[0].id;applyAppTheme();
   const sh=S.shelf=Object.assign({wall:'black',ledge:'black',lights:false,drape:false,rows:3,objects:[],lightColor:'warm',drapeColor:'green',rowH:176,frame:'none',dim:0,lightStyle:'dots',flame:'warm',spineStyle:'plain',bookFace:'spines'},S.shelf||{});
   if(!sh.spv2){sh.spv2=1;sh.spineStyle='plain'}   // spines look like the real book: its colour, title and author
@@ -977,7 +978,7 @@ const applyTheme=k=>{const {wall,ledge,lights,drape,lightColor,drapeColor,lightS
    The open library's decoration lives in S.shelf and its book placement on the books; the others keep theirs stashed. ---------- */
 const PLACE=['row','face','flip','mirror'];
 const curLib=()=>S.libs.find(l=>l.id===S.activeLib)||S.libs[0];
-const libBooks=l=>l.all?S.books:l.wish?S.books.filter(b=>b.wish):(l.books||[]).map(book).filter(Boolean);
+const libBooks=l=>l.all?S.books:(l.books||[]).map(book).filter(Boolean);
 const libList=()=>libBooks(curLib());
 const shelfName=()=>curLib().name;
 function switchLib(id){
@@ -993,22 +994,22 @@ function libMenu(){
   const thumb=l=>l.id===S.activeLib?wallCss(S.shelf.wall):(l.shelf&&WALLS[l.shelf.wall]?WALLS[l.shelf.wall].css:'#2a211c');
   const cur=curLib();
   openModal(`<div class="sec" style="margin-top:0">Your libraries</div>
-    ${S.libs.map(l=>`<button class="librow" data-lib="${l.id}"><span class="libthumb" style="background:${thumb(l)}"></span><span><b>${esc(l.name)}</b><i>${libBooks(l).length} book${libBooks(l).length===1?'':'s'}</i></span>${l.id===S.activeLib?'<em>✓</em>':''}</button>`).join('')}
+    ${S.libs.map(l=>`<button class="librow" data-lib="${l.id}"><span class="libthumb" style="background:${thumb(l)}"></span><span><b>${esc(l.name)}</b><i>${libBooks(l).length} books</i></span>${l.id===S.activeLib?'<em>✓</em>':''}</button>`).join('')}
     <div class="libacts">
       <button data-la="new">${ic('M12 5v14M5 12h14')}New library</button>
       <button data-la="rename">${ic(PEN_I)}Rename</button>
-      <button data-la="books">${ic(BOOK_I)}${cur.wish?'Books on your wishlist':'Books in this library'}</button>
-      ${cur.wish?`<button data-la="prices">${ic('M4 7h16M4 12h16M4 17h10')}Prices and shop links</button>`:''}
+      <button data-la="books">${ic(BOOK_I)}Books in this library</button>
+      <button data-la="prices">${ic('M4 7h16M4 12h16M4 17h10')}Prices of these books</button>
       <button data-la="share">${ic(IMG)}Share as image</button>
       <button data-la="deco">${ic(WAND)}Decorate shelf</button>
-      ${S.libs.filter(l=>!l.wish).length<2&&!cur.wish?'':`<button data-la="del" class="danger">${ic('M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3')}Delete library</button>`}
+      ${S.libs.length<2?'':`<button data-la="del" class="danger">${ic('M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3')}Delete library</button>`}
     </div>`,()=>{
     $('#modal').querySelectorAll('[data-lib]').forEach(x=>x.onclick=()=>{switchLib(x.dataset.lib);closeModal();edit=false;render()});
     $('#modal').querySelectorAll('[data-la]').forEach(x=>x.onclick=()=>{const a=x.dataset.la;
       if(a==='new')nameLibModal();
       else if(a==='rename')nameLibModal(cur);
       else if(a==='books')libBooksModal(cur);
-      else if(a==='prices'){closeModal();page={type:'wish',prev:null};render()}
+      else if(a==='prices'){wishSrc='lib:'+cur.id;closeModal();page={type:'wish',prev:null};render()}
       else if(a==='share')exportShelfPNG();
       else if(a==='deco'){closeModal();edit=true;tool='move';selBook=null;vLibrary()}
       else if(a==='del'&&confirm(`Delete the library “${cur.name}”? Its books stay in your Books list.`)){const rest=S.libs.filter(l=>l!==cur);switchLib(rest[0].id);S.libs=rest;save();closeModal();render();toast('Library deleted')}
@@ -1027,14 +1028,12 @@ function nameLibModal(lib){
 }
 function libBooksModal(lib){
   if(!S.books.length){toast('Add some books first');return addBook()}
-  const sel=new Set(libBooks(lib).map(b=>b.id));
-  openModal(`<h2>Books in ${esc(lib.name)}</h2><div class="muted" style="font-size:12px;margin-bottom:8px">${lib.wish?'Tick the books you want to buy.':'Tick the books to keep on this shelf.'}</div>
+  const sel=new Set(lib.books||[]);
+  openModal(`<h2>Books in ${esc(lib.name)}</h2><div class="muted" style="font-size:12px;margin-bottom:8px">Tick the books to keep on this shelf.</div>
     <div class="pickl">${S.books.map(b=>`<label class="pickr"><input type="checkbox" data-pb="${b.id}" ${sel.has(b.id)?'checked':''}><span class="c">${coverHTML(b)}</span><span><b>${esc(b.title)}</b><i>${esc(b.author||'')}</i></span></label>`).join('')}</div>
     <div class="row" style="margin-top:12px"><button class="btn" id="nb">Find a new book</button><button class="btn y" id="s">Save</button></div>`,()=>{
     $('#nb').onclick=addBook;
-    $('#s').onclick=()=>{const on=new Set([...$('#modal').querySelectorAll('[data-pb]')].filter(x=>x.checked).map(x=>x.dataset.pb));
-      if(lib.wish)S.books.forEach(b=>{if(on.has(b.id)&&!b.wish)b.wish={price:'',added:today()};else if(!on.has(b.id)&&b.wish)delete b.wish});else lib.books=[...on];
-      save();closeModal();render()};
+    $('#s').onclick=()=>{lib.books=[...$('#modal').querySelectorAll('[data-pb]')].filter(x=>x.checked).map(x=>x.dataset.pb);save();closeModal();render()};
   });
 }
 function libAdd(){
@@ -1047,15 +1046,13 @@ function libAdd(){
 function vLibrary(){
   const list=libList(),cur=curLib();
   $('#app').classList.toggle('editing',edit);
-  const wsum=cur.wish?list.reduce((a,b)=>a+(+b.wish.price||0),0):0;
-  const count=`${list.length} book${list.length===1?'':'s'}${wsum?' · '+money(wsum):''}`;
+  const count=`${list.length} book${list.length===1?'':'s'}`;
   const v=$('#view');
   v.innerHTML=(edit?
       `<div class="edhead"><div><b class="serif">${esc(shelfName())}</b><span>${count}</span></div><button class="btn y sm" id="done">Done</button></div>`:
       `<div class="libhead"><button class="libname" id="lsw"><b>${esc(cur.name)}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6 6-6"/></svg></b><span>${count}${S.libs.length>1?` · ${S.libs.length} libraries`:''}</span></button>
         <div class="libbtns"><button class="rbtn soft" id="ladd" aria-label="Add books">+</button><button class="rbtn" id="deco" aria-label="Decorate shelf">${ic(WAND)}</button></div></div>
-       ${cur.wish?`<button class="nbitem" id="lwp" style="display:flex;justify-content:space-between;margin:0 0 10px"><span>Prices and shop links</span><span>›</span></button>`:''}
-       ${list.length?'':`<div class="libempty">${cur.wish?'Your wishlist is empty. Tap <b>+</b> to add books you want to buy.':'This library is empty. Tap <b>+</b> to add books.'}</div>`}`)+
+       ${list.length?'':`<div class="libempty">This library is empty. Tap <b>+</b> to add books.</div>`}`)+
     shelfHTML(list);
   v.querySelectorAll('[data-id]').forEach(el=>el.onclick=e=>{e.stopPropagation();if(dragJust)return;const b=book(el.dataset.id);
     if(edit){selBook=b.id;tool='move';vLibrary()}else openBook3D(b)});
@@ -1064,7 +1061,6 @@ function vLibrary(){
   v.querySelectorAll('.shelf').forEach(el=>el.onclick=()=>{if(!edit||dragJust)return;selRow=+el.dataset.row;selBook=null;vLibrary()});
   if($('#lsw'))$('#lsw').onclick=libMenu;
   if($('#ladd'))$('#ladd').onclick=libAdd;
-  if($('#lwp'))$('#lwp').onclick=()=>{page={type:'wish',prev:null};render()};
   if($('#deco'))$('#deco').onclick=()=>{edit=true;tool='move';selBook=null;vLibrary()};
   if($('#done'))$('#done').onclick=()=>{edit=false;selBook=null;vLibrary()};
   const c=$('.case');
@@ -2406,14 +2402,14 @@ function vBook(b){
     <div class="bp-stats"><div><b>${bookStreak(b)}</b><span>days in a row</span></div><div><b>${mins>=60?Math.floor(mins/60)+'h '+mins%60+'m':mins+'m'}</b><span>with this book</span></div><div><b>${ss.length}</b><span>sessions</span></div></div>
     <div class="bp-q">${BQUOTES[hash(b.title)%BQUOTES.length]}</div>
     <button class="btn y" id="bgo">${S.timer&&S.timer.bookId===b.id?'Session running':'Start session'}</button>
-    <button class="btn" id="blog" style="margin-top:8px">Log pages</button>${b.status!=='finished'||b.wish?`<button class="btn" id="bwish" style="margin-top:8px">${b.wish?'✓ On your wishlist'+(+b.wish.price>0?' · '+money(b.wish.price):''):'+ Add to wishlist'}</button>`:''}${b.status==='finished'?`<button class="btn" id="bre" style="margin-top:8px">↻ Read again</button>`:''}
+    <button class="btn" id="blog" style="margin-top:8px">Log pages</button>${b.status!=='finished'||b.wish?`<button class="btn" id="bwish" style="margin-top:8px">${b.wish?'✓ On your wishlist'+(+b.price>0?' · '+money(b.price):''):'+ Add to wishlist'}</button>`:''}${b.status==='finished'?`<button class="btn" id="bre" style="margin-top:8px">↻ Read again</button>`:''}
     <div class="seg" style="margin-top:16px">${tabs.map(([k,l])=>`<button data-sub="${k}" class="${sub===k?'on':''}">${l}</button>`).join('')}</div>${body}`;
   $('#pb').onclick=()=>{page=page.prev||null;render()};
   $('#pm').onclick=()=>detailsModal(b);
   if($('#bau'))$('#bau').onclick=()=>openAuthor(b.author.split(',')[0].trim(),b.authorKey);
   $('#bgo').onclick=()=>{if(b.status!=='reading')setStatus(b,'reading');S.currentId=b.id;save();timerModal(b)};
   $('#blog').onclick=()=>logModal(b);
-  if($('#bwish'))$('#bwish').onclick=()=>{if(b.wish){page={type:'wish',prev:page};render()}else{toggleWish(b);repaintPage()}};
+  if($('#bwish'))$('#bwish').onclick=()=>{if(b.wish){wishSrc='wish';page={type:'wish',prev:page};render()}else{toggleWish(b);repaintPage()}};
   if($('#bre'))$('#bre').onclick=()=>{startReread(b);save();toast(`Started your ${nth(b.reads.length+1)} read. Your earlier read is kept in Your reads.`);repaintPage()};
   v.querySelectorAll('[data-rd]').forEach(x=>x.onclick=()=>{if(confirm('Remove this past read from the history?')){b.reads.splice(+x.dataset.rd,1);if(!b.reads.length)delete b.reads;save();repaintPage()}});
   v.querySelectorAll('[data-st]').forEach(x=>x.onclick=()=>{
@@ -2455,7 +2451,7 @@ function vProfile(){
     <div class="row" style="margin-bottom:14px"><button class="btn" id="pedit">${ic(PEN_I)} Edit profile</button><button class="btn" id="pth">${ic(PAL_I)} Theme · ${esc((APP_THEMES[S.theme]||APP_THEMES.classic)[0])}</button></div>`);
   $('#pth').onclick=()=>{page={type:'theme'};render()};
   $('#view .row').insertAdjacentHTML('afterend',`<button class="nbitem" id="pwish" style="display:flex;justify-content:space-between;margin:-4px 0 14px"><span>Wishlist · ${wishBooks().length} book${wishBooks().length===1?'':'s'} to buy</span><span>›</span></button>`+badgesHTML());
-  $('#pwish').onclick=()=>{page={type:'wish',prev:null};render()};
+  $('#pwish').onclick=()=>{wishSrc='wish';page={type:'wish',prev:null};render()};
   $('#view').querySelectorAll('[data-bdg]').forEach(x=>x.onclick=()=>badgeModal(x.dataset.bdg));
   $('#pav').onclick=pickAvatar;
   $('#pedit').onclick=()=>openModal(`<h2>Edit profile</h2>
@@ -2883,32 +2879,45 @@ const CUR={'₹':[['Amazon','https://www.amazon.in/s?k='],['Flipkart','https://w
 let wishSort='added';
 const wishBooks=()=>S.books.filter(b=>b.wish);
 const money=v=>(S.cur||'₹')+' '+(+v).toLocaleString('en',{maximumFractionDigits:2});
-function toggleWish(b){if(b.wish){delete b.wish;toast('Removed from your wishlist')}else{b.wish={price:'',added:today()};toast('Added to your wishlist')}save()}
+function toggleWish(b){if(b.wish){delete b.wish;toast('Removed from your wishlist')}else{b.wish={added:today()};toast('Added to your wishlist')}save()}
+// which books the price list shows: the wishlist, every book, one library, or a reading status
+let wishSrc='wish';
+const STATUS_SRC=[['st:want','To be read'],['st:reading','Reading'],['st:finished','Finished']];
+function wishSource(){
+  if(wishSrc==='all')return {name:'All books',books:S.books.slice()};
+  if(wishSrc.startsWith('lib:')){const l=S.libs.find(x=>x.id===wishSrc.slice(4));if(l)return {name:l.name,books:libBooks(l)}}
+  if(wishSrc.startsWith('st:')){const st=STATUS_SRC.find(x=>x[0]===wishSrc);if(st)return {name:st[1],books:S.books.filter(b=>b.status===wishSrc.slice(3))}}
+  wishSrc='wish';return {name:'Wishlist',books:wishBooks(),wish:true};
+}
 function vWish(){
-  const cur=S.cur||'₹',ws=wishBooks(),priced=ws.filter(b=>+b.wish.price>0),total=priced.reduce((a,b)=>a+(+b.wish.price),0);
-  const sorted=ws.slice().sort(wishSort==='low'?(a,c)=>(+a.wish.price||1e12)-(+c.wish.price||1e12):wishSort==='high'?(a,c)=>(+c.wish.price||0)-(+a.wish.price||0):(a,c)=>(c.wish.added||'').localeCompare(a.wish.added||''));
-  const q=b=>encodeURIComponent(b.isbn||[b.title,b.author.split(',')[0]].filter(Boolean).join(' '));
+  const cur=S.cur||'₹',src=wishSource(),ws=src.books,priced=ws.filter(b=>+b.price>0),total=priced.reduce((a,b)=>a+(+b.price),0);
+  const when=b=>(src.wish&&b.wish&&b.wish.added)||b.added||'';
+  const sorted=ws.slice().sort(wishSort==='low'?(a,c)=>(+a.price||1e12)-(+c.price||1e12):wishSort==='high'?(a,c)=>(+c.price||0)-(+a.price||0):(a,c)=>when(c).localeCompare(when(a)));
+  const q=b=>encodeURIComponent(b.isbn||[b.title,(b.author||'').split(',')[0]].filter(Boolean).join(' '));
+  const opts=[['wish','Wishlist (to buy)'],['all','All books']].concat(S.libs.map(l=>['lib:'+l.id,'Library · '+l.name]),STATUS_SRC);
   const v=$('#view');
-  v.innerHTML=`<div class="phead"><button class="back" id="pb" aria-label="Back">‹</button><h1 class="title">Wishlist</h1><span></span></div>
-    <div class="tiles"><div class="tile"><b>${ws.length}</b><span>book${ws.length===1?'':'s'} to buy</span></div><div class="tile"><b style="font-size:${total>=1e5?17:20}px">${priced.length?money(total):'–'}</b><span>total${priced.length<ws.length&&priced.length?` (${priced.length} priced)`:''}</span></div></div>
+  v.innerHTML=`<div class="phead"><button class="back" id="pb" aria-label="Back">‹</button><h1 class="title">${src.wish?'Wishlist':'Book prices'}</h1><span></span></div>
+    <label class="muted" for="wsrc" style="font-size:12px">Show the books in</label>
+    <select id="wsrc" style="margin:4px 0 12px">${opts.map(([k,l])=>`<option value="${esc(k)}"${k===wishSrc?' selected':''}>${esc(l)}</option>`).join('')}</select>
+    <div class="tiles"><div class="tile"><b>${ws.length}</b><span>${src.wish?`book${ws.length===1?'':'s'} to buy`:`book${ws.length===1?'':'s'} in ${esc(src.name)}`}</span></div><div class="tile"><b style="font-size:${total>=1e5?17:20}px">${priced.length?money(total):'–'}</b><span>total${priced.length<ws.length&&priced.length?` (${priced.length} of ${ws.length} priced)`:''}</span></div></div>
     <div class="srow2" style="margin:12px 0"><div class="fchips" style="margin:0">${[['added','Newest'],['low','Cheapest'],['high','Priciest']].map(([k,l])=>`<button class="fchip2${wishSort===k?' on':''}" data-ws="${k}">${l}</button>`).join('')}</div>
       <select id="wcur" aria-label="Currency" style="width:64px;flex:none;margin:0">${Object.keys(CUR).map(k=>`<option${k===cur?' selected':''}>${k}</option>`).join('')}</select></div>
     ${ws.length?sorted.map(b=>`<div class="witem" data-id="${b.id}"><div class="wc" data-open="${b.id}">${coverHTML(b)}</div><div class="wb">
       <b data-open="${b.id}">${esc(b.title)}</b><span>${esc(b.author||'')}</span>
-      <div class="wprice"><em>${cur}</em><input type="number" inputmode="decimal" min="0" step="any" placeholder="Price" data-wp="${b.id}" value="${esc(b.wish.price)}"></div>
-      <div class="wact">${CUR[cur].map(([n,u])=>`<a class="fchip2" href="${u}${q(b)}" target="_blank" rel="noopener">${n}</a>`).join('')}<button class="fchip2" data-wb="${b.id}">Bought it</button><button class="fchip2" data-wx="${b.id}" aria-label="Remove from wishlist">✕</button></div></div></div>`).join(''):
-      `<div class="empty"><p>Books you want to buy go here.<br>Open any book and tap “Add to wishlist”, or find one below.</p></div>`}
-    <button class="btn y" id="wadd" style="margin-top:14px">+ Find a book to add</button>
-    ${S.libs.some(l=>l.wish)?'':'<button class="btn" id="wlib" style="margin-top:8px">Show the wishlist as a shelf in Library</button>'}`;
-  if($('#wlib'))$('#wlib').onclick=()=>{S.libs.push({id:'wish'+uid(),name:'Wishlist',wish:true,books:[],shelf:null,place:{}});save();toast('Your wishlist is back in Library');vWish()};
+      <div class="wprice"><em>${cur}</em><input type="number" inputmode="decimal" min="0" step="any" placeholder="Price" data-wp="${b.id}" value="${esc(b.price||'')}"></div>
+      <div class="wact">${CUR[cur].map(([n,u])=>`<a class="fchip2" href="${u}${q(b)}" target="_blank" rel="noopener">${n}</a>`).join('')}${src.wish?`<button class="fchip2" data-wb="${b.id}">Bought it</button><button class="fchip2" data-wx="${b.id}" aria-label="Remove from wishlist">✕</button>`:`<button class="fchip2${b.wish?' on':''}" data-wt="${b.id}">${b.wish?'✓ Wishlist':'+ Wishlist'}</button>`}</div></div></div>`).join(''):
+      `<div class="empty"><p>${src.wish?'Books you want to buy go here.<br>Open any book and tap “Add to wishlist”, or find one below.':`No books in ${esc(src.name)} yet.`}</p></div>`}
+    ${src.wish?'<button class="btn y" id="wadd" style="margin-top:14px">+ Find a book to add</button>':''}`;
   $('#pb').onclick=()=>{page=page.prev||null;render()};
-  $('#wadd').onclick=()=>addBook();
+  if($('#wadd'))$('#wadd').onclick=()=>addBook();
+  $('#wsrc').onchange=e=>{wishSrc=e.target.value;vWish()};
   $('#wcur').onchange=e=>{S.cur=e.target.value;save();vWish()};
   v.querySelectorAll('[data-ws]').forEach(x=>x.onclick=()=>{wishSort=x.dataset.ws;vWish()});
   v.querySelectorAll('[data-open]').forEach(x=>x.onclick=()=>openBookPage(book(x.dataset.open)));
-  v.querySelectorAll('[data-wp]').forEach(x=>x.onchange=()=>{const b=book(x.dataset.wp),n=parseFloat(x.value);b.wish.price=n>0?Math.round(n*100)/100:'';save();vWish()});
+  v.querySelectorAll('[data-wp]').forEach(x=>x.onchange=()=>{const b=book(x.dataset.wp),n=parseFloat(x.value);if(n>0)b.price=Math.round(n*100)/100;else delete b.price;save();vWish()});
   v.querySelectorAll('[data-wx]').forEach(x=>x.onclick=()=>{toggleWish(book(x.dataset.wx));vWish()});
-  v.querySelectorAll('[data-wb]').forEach(x=>x.onclick=()=>{const b=book(x.dataset.wb);b.bought={date:today(),price:b.wish.price||''};delete b.wish;save();
+  v.querySelectorAll('[data-wt]').forEach(x=>x.onclick=()=>{toggleWish(book(x.dataset.wt));vWish()});
+  v.querySelectorAll('[data-wb]').forEach(x=>x.onclick=()=>{const b=book(x.dataset.wb);b.bought={date:today(),price:b.price||''};delete b.wish;save();
     toast(`Bought ${b.title}${b.bought.price?' for '+money(b.bought.price):''}. Enjoy it!`);vWish()});
 }
 
