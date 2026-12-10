@@ -245,6 +245,8 @@
   .witem{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.witem .wc{width:64px;flex:none;cursor:pointer}
   .witem .wb{flex:1;min-width:0}.witem .wb>b{display:block;font:700 15px Georgia,serif;cursor:pointer}.witem .wb>span{font-size:12px;color:var(--muted)}
   .wprice{display:flex;align-items:center;gap:6px;margin:8px 0}.wprice em{font-style:normal;color:var(--muted)}.wprice input{width:120px;padding:8px 10px}
+  .wstat{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);margin:0 0 6px}.wstat span{flex:1}.wstat .fchip2{flex:none;font-size:12px;padding:6px 11px}
+  .wsrc{font-size:11px;color:var(--muted);margin:-4px 0 8px}.wsrc a{color:inherit}
   .wact{display:flex;flex-wrap:wrap;gap:6px}.wact .fchip2{text-decoration:none;font-size:12px;padding:6px 11px}
   .wcard{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:14px;padding:12px;margin-top:10px}
   .wcard span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}.wcard b{display:block;font:700 16px Georgia,serif}.wcard i{font-style:normal;color:var(--yellow);font-size:13px}
@@ -957,7 +959,7 @@ function pickImage(maxDim,type,cb,cut){
 let edit=false, tool='objects', selBook=null, selRow=0, objCat='Plants & Vases', themeTab='themes', themeCat='All', rowCount=3, drag=null, dragJust=false;
 function ensure(){
   S.custom=S.custom||[];S.upNext=S.upNext||[];
-  S.books.forEach(b=>{if(b.wish&&'price' in b.wish){if(+b.wish.price>0&&!b.price)b.price=+b.wish.price;delete b.wish.price}});   // prices live on the book now
+  S.books.forEach(b=>{if(+b.price>0&&!b.priceSrc)b.priceSrc='me';if(b.wish&&'price' in b.wish){if(+b.wish.price>0&&!b.price)b.price=+b.wish.price;delete b.wish.price}});   // prices live on the book now
   // an earlier version made the wishlist a library of its own; its books are marked on the books, so the extra library goes
   if(S.libs&&S.libs.some(l=>l.wish)){S.libs=S.libs.filter(l=>!l.wish);delete S.wishLib}
   S.libs=S.libs&&S.libs.length?S.libs:[{id:'main',name:'My library',books:S.books.map(b=>b.id)}];
@@ -1965,7 +1967,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;toast('Installed')})
 // the visible page height (not the keyboard-shrunk one), so the tab bar sits on the real bottom edge
 (()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
   fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
-const APP_VERSION='10 Dec 2026 · 22';   // shown in Profile, so you can tell which version a phone has
+const APP_VERSION='10 Dec 2026 · 23';   // shown in Profile, so you can tell which version a phone has
 if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
@@ -2877,6 +2879,49 @@ function shareQuote(n){
 /* ---------- wishlist: books to buy, with the price you saw ---------- */
 const CUR={'₹':[['Amazon','https://www.amazon.in/s?k='],['Flipkart','https://www.flipkart.com/search?q=']],'$':[['Amazon','https://www.amazon.com/s?k=']],'£':[['Amazon','https://www.amazon.co.uk/s?k=']],'€':[['Amazon','https://www.amazon.de/s?k=']]};
 let wishSort='added';
+/* prices found automatically: the ebook price on Google Play Books, in the chosen currency's country store */
+const CUR_CC={'₹':['IN','INR'],'$':['US','USD'],'£':['GB','GBP'],'€':['DE','EUR']};
+async function gRaw(q,cc){
+  try{const j=await api('gbooks?q='+encodeURIComponent(q)+'&country='+cc);return j.items||[]}catch(e){if(e.status&&e.status!==404)return []}
+  try{const r=await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=20&printType=books&country='+cc+'&q='+encodeURIComponent(q));return r.ok?((await r.json()).items||[]):[]}catch(e){return []}
+}
+const normT=t=>String(t||'').toLowerCase().replace(/\(.*?\)|:.*$/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+async function playPrice(b,cur){
+  const [cc,code]=CUR_CC[cur]||CUR_CC['₹'],last=normT((b.author||'').split(',')[0]).split(' ').pop()||'';
+  const priced=items=>items.filter(i=>{const r=(i.saleInfo||{}).retailPrice||(i.saleInfo||{}).listPrice;return r&&r.currencyCode===code&&r.amount>0});
+  const pick=(items,isbnQ)=>priced(items).find(i=>{const v=i.volumeInfo||{};
+    if(isbnQ&&(v.industryIdentifiers||[]).some(x=>x.identifier===b.isbn))return true;
+    const t=normT(v.title),bt=normT(b.title);if(!t||!bt||!(t===bt||t.startsWith(bt)||bt.startsWith(t)))return false;
+    return !last||(v.authors||[]).some(a=>normT(a).includes(last))});
+  let hit=null;
+  if(b.isbn)hit=pick(await gRaw('isbn:'+b.isbn,cc),true);
+  if(!hit)hit=pick(await gRaw(`intitle:"${b.title}"`+(last?` inauthor:${last}`:''),cc),false);
+  if(!hit)return null;
+  const si=hit.saleInfo,r=si.retailPrice||si.listPrice;
+  return {amount:Math.round(r.amount*100)/100,link:si.buyLink||''};
+}
+let priceRun=0;
+// fills in prices for books that have none (or only an old automatic one), a few at a time, then shows the list again
+async function fillPrices(books,force){
+  const cur=S.cur||'₹',wk=new Date(Date.now()-7*864e5).toISOString().slice(0,10);
+  const todo=books.filter(b=>b.priceSrc!=='me'&&(force||!(+b.price>0&&b.priceCur===cur))&&(force||!(b.priceChk&&b.priceChk.cur===cur&&b.priceChk.date>wk))).slice(0,40);
+  if(!todo.length)return 0;
+  const my=++priceRun;let done=0,found=0;
+  const status=t=>{const el=$('#wstat');if(el)el.textContent=t};
+  status(`Finding prices… 0 of ${todo.length}`);
+  for(const b of todo){
+    if(my!==priceRun)return found;
+    let p=null;try{p=await playPrice(b,cur)}catch(e){}
+    b.priceChk={cur,date:today()};
+    if(p){b.price=p.amount;b.priceCur=cur;b.priceSrc='play';b.priceLink=p.link;found++}
+    else if(b.priceSrc==='play'&&b.priceCur!==cur){delete b.price;delete b.priceSrc;delete b.priceLink;delete b.priceCur}
+    status(`Finding prices… ${++done} of ${todo.length}`);
+  }
+  if(my!==priceRun)return found;
+  save();
+  if(page&&page.type==='wish'){vWish(true);status(found?`Found ${found} price${found===1?'':'s'} on Google Play Books.`:`No prices found on Google Play Books for ${todo.length===1?'that book':'those books'}. You can type them in.`)}
+  return found;
+}
 const wishBooks=()=>S.books.filter(b=>b.wish);
 const money=v=>(S.cur||'₹')+' '+(+v).toLocaleString('en',{maximumFractionDigits:2});
 function toggleWish(b){if(b.wish){delete b.wish;toast('Removed from your wishlist')}else{b.wish={added:today()};toast('Added to your wishlist')}save()}
@@ -2889,10 +2934,11 @@ function wishSource(){
   if(wishSrc.startsWith('st:')){const st=STATUS_SRC.find(x=>x[0]===wishSrc);if(st)return {name:st[1],books:S.books.filter(b=>b.status===wishSrc.slice(3))}}
   wishSrc='wish';return {name:'Wishlist',books:wishBooks(),wish:true};
 }
-function vWish(){
-  const cur=S.cur||'₹',src=wishSource(),ws=src.books,priced=ws.filter(b=>+b.price>0),total=priced.reduce((a,b)=>a+(+b.price),0);
+function vWish(noFetch){
+  const cur=S.cur||'₹',src=wishSource(),ws=src.books,pr=b=>b.priceSrc==='play'&&b.priceCur!==cur?0:(+b.price||0);
+  const priced=ws.filter(b=>pr(b)>0),total=priced.reduce((a,b)=>a+pr(b),0);
   const when=b=>(src.wish&&b.wish&&b.wish.added)||b.added||'';
-  const sorted=ws.slice().sort(wishSort==='low'?(a,c)=>(+a.price||1e12)-(+c.price||1e12):wishSort==='high'?(a,c)=>(+c.price||0)-(+a.price||0):(a,c)=>when(c).localeCompare(when(a)));
+  const sorted=ws.slice().sort(wishSort==='low'?(a,c)=>(pr(a)||1e12)-(pr(c)||1e12):wishSort==='high'?(a,c)=>pr(c)-pr(a):(a,c)=>when(c).localeCompare(when(a)));
   const q=b=>encodeURIComponent(b.isbn||[b.title,(b.author||'').split(',')[0]].filter(Boolean).join(' '));
   const opts=[['wish','Wishlist (to buy)'],['all','All books']].concat(S.libs.map(l=>['lib:'+l.id,'Library · '+l.name]),STATUS_SRC);
   const v=$('#view');
@@ -2902,19 +2948,23 @@ function vWish(){
     <div class="tiles"><div class="tile"><b>${ws.length}</b><span>${src.wish?`book${ws.length===1?'':'s'} to buy`:`book${ws.length===1?'':'s'} in ${esc(src.name)}`}</span></div><div class="tile"><b style="font-size:${total>=1e5?17:20}px">${priced.length?money(total):'–'}</b><span>total${priced.length<ws.length&&priced.length?` (${priced.length} of ${ws.length} priced)`:''}</span></div></div>
     <div class="srow2" style="margin:12px 0"><div class="fchips" style="margin:0">${[['added','Newest'],['low','Cheapest'],['high','Priciest']].map(([k,l])=>`<button class="fchip2${wishSort===k?' on':''}" data-ws="${k}">${l}</button>`).join('')}</div>
       <select id="wcur" aria-label="Currency" style="width:64px;flex:none;margin:0">${Object.keys(CUR).map(k=>`<option${k===cur?' selected':''}>${k}</option>`).join('')}</select></div>
+    ${ws.length?`<div class="wstat"><span id="wstat">Prices are filled in from Google Play Books (ebook prices). Type your own to change one.</span><button class="fchip2" id="wref">↻ Update prices</button></div>`:''}
     ${ws.length?sorted.map(b=>`<div class="witem" data-id="${b.id}"><div class="wc" data-open="${b.id}">${coverHTML(b)}</div><div class="wb">
       <b data-open="${b.id}">${esc(b.title)}</b><span>${esc(b.author||'')}</span>
-      <div class="wprice"><em>${cur}</em><input type="number" inputmode="decimal" min="0" step="any" placeholder="Price" data-wp="${b.id}" value="${esc(b.price||'')}"></div>
+      <div class="wprice"><em>${cur}</em><input type="number" inputmode="decimal" min="0" step="any" placeholder="Price" data-wp="${b.id}" value="${pr(b)||''}"></div>${b.priceSrc==='play'&&b.priceCur===cur?`<div class="wsrc">${b.priceLink?`<a href="${esc(b.priceLink)}" target="_blank" rel="noopener">Google Play ebook price ↗</a>`:'Google Play ebook price'}</div>`:b.priceSrc==='me'&&+b.price>0?'<div class="wsrc">Your price</div>':''}
       <div class="wact">${CUR[cur].map(([n,u])=>`<a class="fchip2" href="${u}${q(b)}" target="_blank" rel="noopener">${n}</a>`).join('')}${src.wish?`<button class="fchip2" data-wb="${b.id}">Bought it</button><button class="fchip2" data-wx="${b.id}" aria-label="Remove from wishlist">✕</button>`:`<button class="fchip2${b.wish?' on':''}" data-wt="${b.id}">${b.wish?'✓ Wishlist':'+ Wishlist'}</button>`}</div></div></div>`).join(''):
       `<div class="empty"><p>${src.wish?'Books you want to buy go here.<br>Open any book and tap “Add to wishlist”, or find one below.':`No books in ${esc(src.name)} yet.`}</p></div>`}
     ${src.wish?'<button class="btn y" id="wadd" style="margin-top:14px">+ Find a book to add</button>':''}`;
   $('#pb').onclick=()=>{page=page.prev||null;render()};
   if($('#wadd'))$('#wadd').onclick=()=>addBook();
-  $('#wsrc').onchange=e=>{wishSrc=e.target.value;vWish()};
-  $('#wcur').onchange=e=>{S.cur=e.target.value;save();vWish()};
+  $('#wsrc').onchange=e=>{wishSrc=e.target.value;priceRun++;vWish()};
+  $('#wcur').onchange=e=>{S.cur=e.target.value;save();priceRun++;vWish()};
   v.querySelectorAll('[data-ws]').forEach(x=>x.onclick=()=>{wishSort=x.dataset.ws;vWish()});
   v.querySelectorAll('[data-open]').forEach(x=>x.onclick=()=>openBookPage(book(x.dataset.open)));
-  v.querySelectorAll('[data-wp]').forEach(x=>x.onchange=()=>{const b=book(x.dataset.wp),n=parseFloat(x.value);if(n>0)b.price=Math.round(n*100)/100;else delete b.price;save();vWish()});
+  v.querySelectorAll('[data-wp]').forEach(x=>x.onchange=()=>{const b=book(x.dataset.wp),n=parseFloat(x.value);delete b.priceLink;delete b.priceCur;
+    if(n>0){b.price=Math.round(n*100)/100;b.priceSrc='me'}else{delete b.price;delete b.priceSrc;b.priceChk={cur,date:today()}}save();vWish(true)});
+  if($('#wref'))$('#wref').onclick=()=>fillPrices(ws,true).then(n=>{if(n===0&&!ws.some(b=>b.priceSrc!=='me'))toast('All these prices are your own')});
+  if(!noFetch)fillPrices(ws);
   v.querySelectorAll('[data-wx]').forEach(x=>x.onclick=()=>{toggleWish(book(x.dataset.wx));vWish()});
   v.querySelectorAll('[data-wt]').forEach(x=>x.onclick=()=>{toggleWish(book(x.dataset.wt));vWish()});
   v.querySelectorAll('[data-wb]').forEach(x=>x.onclick=()=>{const b=book(x.dataset.wb);b.bought={date:today(),price:b.price||''};delete b.wish;save();

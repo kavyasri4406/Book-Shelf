@@ -365,6 +365,9 @@ class Handler(SimpleHTTPRequestHandler):
         lang = q.get('lang', [''])[0][:5]
         if re.fullmatch(r'[a-z]{2}', lang):
             params['langRestrict'] = lang
+        country = q.get('country', [''])[0][:2]
+        if re.fullmatch(r'[A-Z]{2}', country):      # prices come back in that country's store currency
+            params['country'] = country
         try:
             with urllib.request.urlopen('https://www.googleapis.com/books/v1/volumes?' + urllib.parse.urlencode(params), timeout=15) as r:
                 return self.send_json(200, json.loads(r.read()))
