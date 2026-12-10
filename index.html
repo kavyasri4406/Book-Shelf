@@ -58,7 +58,8 @@
   .shelfhead{text-align:center;margin:6px 0 16px}
   .shelfhead b{font:700 24px Georgia,"Times New Roman",serif;display:block}
   .shelfhead span{font-size:11px;color:var(--muted)}
-  .case{--ledge:#1b1b1d;border-radius:10px;overflow:hidden;margin:0 -6px}
+  .case{--ledge:#1b1b1d;border-radius:10px;overflow:hidden;margin:0 -6px;position:relative}
+  .case canvas.petals{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
   .shelf{display:flex;align-items:flex-end;gap:1px;padding:14px 8px 0;height:176px;box-shadow:inset 0 -20px 22px -14px #000b;overflow:hidden;position:relative}
   .spine{flex:none;position:relative;writing-mode:vertical-rl;display:flex;align-items:center;justify-content:center;font:700 10px Georgia,serif;letter-spacing:.3px;color:#fff;border-radius:2px 2px 0 0;overflow:hidden;padding:6px 0;text-shadow:0 0 3px #000,0 1px 2px #000;cursor:pointer;white-space:nowrap;transition:transform .2s;transform-origin:bottom center}
   .spine:hover,.spine:active{transform:translateY(-8px)}
@@ -803,10 +804,12 @@ const WALLS={
   charcoal:{n:'Charcoal',css:'linear-gradient(#34363b,#232428)'},
   sage:{n:'Sage',css:'linear-gradient(#aebba6,#95a48d)'},
   blush:{n:'Blush',css:'linear-gradient(#e3c4bc,#d1ada4)'},
-  navy:{n:'Navy',css:'linear-gradient(#1b2646,#101831)'}};
+  navy:{n:'Navy',css:'linear-gradient(#1b2646,#101831)'},
+  sakura:{n:'Sakura Pink',css:'radial-gradient(ellipse at 20% 10%,rgba(255,255,255,.55),transparent 55%),radial-gradient(ellipse at 85% 90%,rgba(232,137,173,.35),transparent 60%),linear-gradient(#f9dde6,#efc0d0)'},
+  sakuranight:{n:'Sakura Night',css:'radial-gradient(ellipse at 50% 0%,rgba(232,137,173,.28),transparent 65%),linear-gradient(#2a1424,#170a14)'}};
 const ltex=f=>`url(assets/walls/${f}.jpg) 0 0/220px`;
 const LEDGES={black:{n:'Black',css:'#1b1b1d'},walnut:{n:'Walnut',css:ltex('dark_wood')},oak:{n:'Oak',css:ltex('oak_wood_planks')},cherry:{n:'Cherry',css:ltex('lacquered_cherry_wood')},fine:{n:'Pale Wood',css:ltex('fine_grained_wood')},marble:{n:'Marble',css:ltex('marble_01')},stone:{n:'Brick',css:ltex('castle_brick_07')},blackwood:{n:'Black Walnut',css:'linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,.62)),'+ltex('black_walnut_veneer_01')},slate:{n:'Slate',css:ltex('castle_wall_slates')},white:{n:'White',css:'#e9e6df'}};
-const T=(g,n,wall,ledge,lights=false,drape=false,lightColor='warm',drapeColor='green',lightStyle='dots')=>({g,n,wall,ledge,lights,drape,lightColor,drapeColor,lightStyle});
+const T=(g,n,wall,ledge,lights=false,drape=false,lightColor='warm',drapeColor='green',lightStyle='dots',petals=false)=>({g,n,wall,ledge,lights,drape,lightColor,drapeColor,lightStyle,petals});
 const THEMES={
   none:T('Classic','None','black','black'),
   velaris:T('Classic','Velaris Library','paneled','walnut',true,true),
@@ -849,7 +852,9 @@ const THEMES={
   cottage:T('Cozy','Blue Cottage','plaster','fine'),
   cabin:T('Cozy','Log Cabin','medieval','oak',true),
   night:T('Fantasy','Night Court','night','marble',true,false,'white'),
-  navy:T('Cozy','Navy Nook','navy','oak',true,true,'warm','blue')};
+  navy:T('Cozy','Navy Nook','navy','oak',true,true,'warm','blue'),
+  sakura:T('Seasonal','Sakura','sakura','white',true,false,'pink','green','fairy',true),
+  sakuranight:T('Seasonal','Sakura Night','sakuranight','blackwood',true,false,'pink','green','fairy',true)};
 const THEME_GROUPS=['All','Dark Romance','Gothic','Fantasy','Seasonal','Cozy','Modern','Classic'];
 const OLD_WALL={gothic:'paneled',walnut:'darkwood',cozy:'oak',crimson:'cherry'}, OLD_LEDGE={classic:'oak',silver:'marble',crimson:'cherry'};
 const wallCss=k=>k==='custom'?`url(${S.shelf.customWall}) center/cover`:WALLS[k].css;
@@ -928,7 +933,7 @@ function ensure(){
   if(!LEDGES[sh.ledge])sh.ledge='black';
   sh.objects.forEach(o=>{if(!o.k)o.k='plant';delete o.e;if(!OBJ_IMG[o.k]&&!customObj(o.k))o.k=OLD_OBJ[o.k]||'antique_ceramic_vase_01'});
 }
-const applyTheme=k=>{const {wall,ledge,lights,drape,lightColor,drapeColor,lightStyle}=THEMES[k];Object.assign(S.shelf,{wall,ledge,lights,drape,lightColor,drapeColor,lightStyle})};
+const applyTheme=k=>{const {wall,ledge,lights,drape,lightColor,drapeColor,lightStyle,petals}=THEMES[k];Object.assign(S.shelf,{wall,ledge,lights,drape,lightColor,drapeColor,lightStyle,petals})};
 
 /* ---------- libraries: "My library" holds every book; other libraries hold the books you put in them.
    The open library's decoration lives in S.shelf and its book placement on the books; the others keep theirs stashed. ---------- */
@@ -1021,6 +1026,7 @@ function vLibrary(){
   if(c&&edit){c.onpointerdown=dragDown;c.ondragstart=c.oncontextmenu=e=>e.preventDefault()}
   renderEditUI();
   fitSpines();
+  startPetals();
   tintSpines(list);
 }
 
@@ -1091,6 +1097,31 @@ function bindColourPicker(root,b,after){
   root.querySelectorAll('[data-spc]').forEach(el=>el.onclick=e=>{e.preventDefault();e.stopPropagation();setc(el.dataset.spc)});
   root.querySelectorAll('[data-spcin]').forEach(el=>{el.onclick=e=>e.stopPropagation();el.onchange=()=>setc(el.value)});
 }
+// cherry-blossom petals drifting down over the bookcase (Sakura themes, or Layout → Petals)
+let petalRun=0;
+function startPetals(){
+  const cv=document.querySelector('.case canvas.petals');const run=++petalRun;if(!cv)return;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const x=cv.getContext('2d'),dpr=Math.min(2,devicePixelRatio||1);let W=0,H=0;
+  const size=()=>{W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0)};size();
+  const cols=['#ffd1dc','#f7b6c8','#fbe3ea','#f29bb5','#ffffff'],R=Math.random;
+  const mk=top=>({x:R()*W,y:top?-20-R()*H*.3:R()*H,s:6+R()*7,vy:.35+R()*.55,vx:.15+R()*.35,a:R()*6.3,va:(R()-.5)*.04,w:R()*6.3,vw:.02+R()*.03,c:cols[R()*cols.length|0],o:.6+R()*.35});
+  const ps=Array.from({length:Math.max(18,Math.min(45,Math.round(W*H/9000)))},()=>mk(false));
+  const draw=p=>{x.save();x.translate(p.x,p.y);x.rotate(p.a);x.scale(1,Math.abs(Math.cos(p.w))*.7+.3);x.globalAlpha=p.o;x.fillStyle=p.c;
+    const r=p.s;x.beginPath();x.moveTo(0,-r*.55);x.bezierCurveTo(r*.65,-r*.9,r*.8,r*.2,0,r*.6);x.bezierCurveTo(-r*.8,r*.2,-r*.65,-r*.9,0,-r*.55);x.fill();
+    x.globalAlpha=p.o*.5;x.fillStyle='#e07a9a';x.beginPath();x.moveTo(0,-r*.55);x.lineTo(r*.08,-r*.3);x.lineTo(-r*.08,-r*.3);x.fill();x.restore()};
+  let last=performance.now();
+  const tick=t=>{
+    if(run!==petalRun||!cv.isConnected)return;
+    if(document.hidden){last=t;return requestAnimationFrame(tick)}
+    const k=Math.min(3,(t-last)/16.7);last=t;
+    if(cv.clientWidth!==W||cv.clientHeight!==H)size();
+    x.clearRect(0,0,W,H);
+    for(const p of ps){p.w+=p.vw*k;p.a+=p.va*k;p.y+=p.vy*k;p.x+=(p.vx+Math.sin(p.w)*.45)*k;
+      if(p.y>H+20||p.x>W+20)Object.assign(p,mk(true),R()<.3?{x:-15,y:R()*H*.6}:{});draw(p)}
+    requestAnimationFrame(tick)};
+  requestAnimationFrame(tick);
+}
 // shrink each plain spine's title until all of it fits; a long author name falls back to the surname
 function fitSpines(){
   document.querySelectorAll('.spine.pl').forEach(sp=>{
@@ -1157,7 +1188,7 @@ function shelfHTML(list){
     return `<div class="spine${pl?' pl':''}${sel(b)}" data-id="${b.id}" title="${esc(b.title)}" style="width:${spineW(b)}px;height:${h}px;${tf(b)}${spineBg(b)}">${pl?`<span class="st">${esc(b.title)}</span><span class="sb">${esc((b.author||'').split(',')[0].trim())}</span>`:`<span class="st">${esc(b.title.slice(0,20))}</span><span class="sa">${esc(lastName(b).slice(0,9))}</span>`}</div>`;
   };
   const lc=LIGHTC[sh.lightColor]||LIGHTC.warm, fl=FLAMES[sh.flame]||FLAMES.warm, dim=sh.dim?`linear-gradient(rgba(0,0,0,${sh.dim}),rgba(0,0,0,${sh.dim})),`:'';
-  return `<div class="case" style="background:${dim}${wallCss(sh.wall)};border:${FRAMES[sh.frame]||'0'};--f1:${fl[0]};--f2:${fl[1]};--f3:${fl[2]}">${sh.drape?`<div class="drape" style="background-image:${drapeSvg(sh.drapeColor)}"></div>`:''}${rows.map((r,i)=>
+  return `<div class="case" style="background:${dim}${wallCss(sh.wall)};border:${FRAMES[sh.frame]||'0'};--f1:${fl[0]};--f2:${fl[1]};--f3:${fl[2]}">${sh.petals?'<canvas class="petals" aria-hidden="true"></canvas>':''}${sh.drape?`<div class="drape" style="background-image:${drapeSvg(sh.drapeColor)}"></div>`:''}${rows.map((r,i)=>
     `<div class="shelf${edit&&selRow===i?' selrow':''}" data-row="${i}" style="height:${sh.rowH}px">${r.map(unit).join('')}<div class="sp-gap"></div>${(byRow[i]||[]).map(o=>{const [w,h]=objSize(o.k);return `<div class="deco" data-obj="${o.id}" style="width:${w}px;height:${h}px">${objImg(o.k)}${flames(o.k)}</div>`}).join('')}</div><div class="ledge" style="background:${LEDGES[sh.ledge].css}"></div>${sh.lights?lightsHTML(sh,lc):''}`).join('')}</div>`;
 }
 
@@ -1252,7 +1283,7 @@ function renderEditUI(){
     hint='Dress the wall and the ledges';
     const lc=LEDGES[sh.ledge].css;
     const sw=(a,k,n,bg,l,act,plus)=>`<button class="sw${on(act)}" data-a="${a}" data-v="${k}"><i style="background:${bg};--l:${l}">${plus?'<em>+</em>':''}</i>${esc(n)}</button>`;
-    const isOn=t=>['wall','ledge','lights','drape'].every(f=>sh[f]===t[f])&&(!t.lights||sh.lightColor===t.lightColor)&&(!t.drape||sh.drapeColor===t.drapeColor);
+    const isOn=t=>['wall','ledge','lights','drape'].every(f=>sh[f]===t[f])&&!!sh.petals===!!t.petals&&(!t.lights||sh.lightColor===t.lightColor)&&(!t.drape||sh.drapeColor===t.drapeColor);
     const items=themeTab==='themes'?Object.entries(THEMES).filter(([k,t])=>themeCat==='All'||t.g===themeCat).map(([k,t])=>sw('theme',k,t.n,WALLS[t.wall].css,LEDGES[t.ledge].css,isOn(t))):
       themeTab==='wall'?Object.entries(WALLS).map(([k,w])=>sw('wall',k,w.n,w.css,lc,sh.wall===k)).concat(sh.customWall?[sw('wall','custom','My picture',wallCss('custom'),lc,sh.wall==='custom')]:[],[sw('pickwall','',sh.customWall?'Change picture':'My picture','#ffffff14','transparent',false,true)]):
       Object.entries(LEDGES).map(([k,l])=>sw('ledge',k,l.n,wallCss(sh.wall),l.css,sh.ledge===k));
@@ -1261,7 +1292,7 @@ function renderEditUI(){
   }else{
     hint='Shape the bookcase';
     const row=(label,key,opts)=>`<div class="prow"><span>${label}</span>${opts.map(([v,l])=>chip('set',key+'='+v,l,String(sh[key])===String(v))).join('')}</div>`;
-    p=`<div class="prow"><span>Ledges</span>${chip('rows',-1,'−')}<b>${sh.rows}</b>${chip('rows',1,'+')}${chip('lights','','String lights',sh.lights)}${chip('drape','','Curtain',sh.drape)}</div>`+
+    p=`<div class="prow"><span>Ledges</span>${chip('rows',-1,'−')}<b>${sh.rows}</b>${chip('rows',1,'+')}${chip('lights','','String lights',sh.lights)}${chip('drape','','Curtain',sh.drape)}${chip('petals','','Petals',sh.petals)}</div>`+
       row('Books show','bookFace',[['spines','Spines'],['covers','Covers']])+
       row('Spines','spineStyle',[['plain','Book colour'],['art','Cover art'],['colour','Decorated']])+
       row('Ledge height','rowH',[[152,'Short'],[176,'Normal'],[210,'Tall'],[250,'Extra tall']])+
@@ -1313,6 +1344,7 @@ async function act(a,v){
     if(/^(lightColor|lightStyle|flame)$/.test(k)){save();vLibrary();revealLights(k==='flame');return}}
   else if(a==='lights'){sh.lights=!sh.lights;save();vLibrary();if(sh.lights)revealLights(false);return}
   else if(a==='drape')sh.drape=!sh.drape;
+  else if(a==='petals')sh.petals=!sh.petals;
   save();vLibrary();
 }
 
@@ -1742,7 +1774,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;toast('Installed')})
 // the visible page height (not the keyboard-shrunk one), so the tab bar sits on the real bottom edge
 (()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
   fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
-const APP_VERSION='18 Nov 2026 · 13';   // shown in Profile, so you can tell which version a phone has
+const APP_VERSION='10 Dec 2026 · 14';   // shown in Profile, so you can tell which version a phone has
 if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
