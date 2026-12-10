@@ -1967,7 +1967,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;toast('Installed')})
 // the visible page height (not the keyboard-shrunk one), so the tab bar sits on the real bottom edge
 (()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
   fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
-const APP_VERSION='10 Dec 2026 · 23';   // shown in Profile, so you can tell which version a phone has
+const APP_VERSION='10 Dec 2026 · 24';   // shown in Profile, so you can tell which version a phone has
 if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
@@ -2898,8 +2898,9 @@ async function playPrice(b,cur){
     const t=normT(v.title),bt=normT(b.title);if(!t||!bt||t!==bt)return false;
     return !last||(v.authors||[]).some(a=>normT(a).includes(last))});
   let hit=null;
-  if(b.isbn)hit=pick(await gRaw('isbn:'+b.isbn,cc),true);
-  if(!hit)hit=pick(await gRaw(`intitle:"${b.title}"`+(last?` inauthor:${last}`:''),cc),false);
+  // both searches at once; the ISBN match wins when it has a price
+  const [byIsbn,byTitle]=await Promise.all([b.isbn?gRaw('isbn:'+b.isbn,cc):[],gRaw(`intitle:"${b.title}"`+(last?` inauthor:${last}`:''),cc)]);
+  hit=pick(byIsbn,true)||pick(byTitle,false);
   if(!hit)return null;
   const si=hit.saleInfo,r=si.retailPrice||si.listPrice;
   return {amount:Math.round(r.amount*100)/100,link:si.buyLink||''};
@@ -2913,14 +2914,21 @@ async function fillPrices(books,force){
   const my=++priceRun;let done=0,found=0;
   const status=t=>{const el=$('#wstat');if(el)el.textContent=t};
   status(`Finding prices… 0 of ${todo.length}`);
-  for(const b of todo){
-    if(my!==priceRun)return found;
+  // the list redraws as prices arrive, at most every 0.7 s, and never while you are typing a price
+  let last=0,timer=null;
+  const show=()=>{timer=null;last=Date.now();const a=document.activeElement;if(my===priceRun&&page&&page.type==='wish'&&!(a&&a.dataset&&a.dataset.wp)){const y=$('#view').scrollTop;vWish(true);$('#view').scrollTop=y;status(`Finding prices… ${done} of ${todo.length}`)}};
+  const soon=()=>{if(!timer)timer=setTimeout(show,Math.max(0,700-(Date.now()-last)))};
+  let next=0;
+  const worker=async()=>{while(next<todo.length){const b=todo[next++];
+    if(my!==priceRun)return;
     let p=null;try{p=await playPrice(b,cur)}catch(e){}
+    if(my!==priceRun)return;
     b.priceChk={cur,date:today()};
-    if(p){b.price=p.amount;b.priceCur=cur;b.priceSrc='play';b.priceLink=p.link;found++}
+    if(p){b.price=p.amount;b.priceCur=cur;b.priceSrc='play';b.priceLink=p.link;found++;soon()}
     else if(b.priceSrc==='play'&&b.priceCur!==cur){delete b.price;delete b.priceSrc;delete b.priceLink;delete b.priceCur}
-    status(`Finding prices… ${++done} of ${todo.length}`);
-  }
+    status(`Finding prices… ${++done} of ${todo.length}`)}};
+  await Promise.all(Array.from({length:Math.min(6,todo.length)},worker));
+  clearTimeout(timer);
   if(my!==priceRun)return found;
   save();
   if(page&&page.type==='wish'){vWish(true);status(found?`Found ${found} price${found===1?'':'s'} on Google Play Books.`:`No prices found on Google Play Books for ${todo.length===1?'that book':'those books'}. You can type them in.`)}
