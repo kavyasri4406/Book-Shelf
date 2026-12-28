@@ -296,7 +296,7 @@
   .hcard{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
   .hrow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--muted)}.hrow b{color:var(--fg)}
   .buddy{position:relative;margin:-8px 0 -1px}.buddy canvas{display:block;width:100%;height:96px;touch-action:none;cursor:pointer}
-  .btoys{position:absolute;top:2px;right:0;display:flex;gap:6px}.btoys button{width:30px;height:30px;border-radius:50%;background:var(--card2);color:var(--muted);display:flex;align-items:center;justify-content:center}.btoys svg{width:16px;height:16px}
+  .btoys{position:absolute;top:2px;right:0;display:flex;gap:6px}.btoys button{width:30px;height:30px;border-radius:50%;background:var(--card2);color:var(--muted);display:flex;align-items:center;justify-content:center}.btoys svg{width:16px;height:16px}.btoys button.on{background:var(--accent);color:var(--accentfg)}
   .nextc{background:var(--accent);color:var(--accentfg);border-radius:20px;padding:16px;margin-bottom:12px}
   .nrow{display:flex;gap:14px;align-items:center;margin-bottom:14px}
   .nrow i{display:block;font:italic 13px Georgia,serif;opacity:.85}.nrow b{display:block;font:700 21px/1.15 Georgia,serif;margin:2px 0 4px}.nrow span{display:block;font-size:12px;opacity:.85}
@@ -1971,7 +1971,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;toast('Installed')})
 // the visible page height (not the keyboard-shrunk one), so the tab bar sits on the real bottom edge
 (()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
   fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
-const APP_VERSION='28 Dec 2026 · 25';   // shown in Profile, so you can tell which version a phone has
+const APP_VERSION='28 Dec 2026 · 26';   // shown in Profile, so you can tell which version a phone has
 if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
@@ -3036,7 +3036,7 @@ function startBuddy(){
   const key='bb-built',built=(()=>{try{return localStorage.getItem(key)===today()+season.scene}catch(e){return false}})();
   const sc={x:W-58,stage:built||reduce?4:0,t:0};
   const me={x:built||reduce?40:-34,y:G,vy:0,dir:1,step:0,mode:built||reduce?'idle':'arrive',t:0,blink:0,held:false,idle:0};
-  let ball=null,books=[],fx=[],parts=[],flakes=[],last=performance.now(),drag=null;
+  let ball=null,books=[],fx=[],parts=[],flakes=[],last=performance.now(),drag=null,stopBall=()=>{},syncToysRef=()=>{};
   if(season.scene==='snowman'||season.scene==='tree')for(let i=0;i<14;i++)flakes.push({x:Math.random()*W,y:Math.random()*H,v:12+Math.random()*16,dx:Math.random()*8-4});
   if(season.scene==='leaves')for(let i=0;i<6;i++)flakes.push({x:Math.random()*W,y:Math.random()*H,v:14+Math.random()*10,dx:Math.random()*20-10,leaf:1,c:['A','Y','R'][i%3]});
   const rows=(r,X,Y,flip)=>{const w=r[0].length;for(let j=0;j<r.length;j++)for(let i=0;i<w;i++){const c=r[j][flip?w-1-i:i];if(c==='.')continue;x.fillStyle=C[c];x.fillRect(Math.round(X+i*P),Math.round(Y+j*P),P,P)}};
@@ -3091,7 +3091,7 @@ function startBuddy(){
       sc.t+=dt;me.dir=1;if(onG&&me.t>.32){me.vy=-110;me.t=0;puff(season.scene==='snowman'||season.scene==='tree'?'#dfe8f0':season.scene==='castle'?C.s:season.scene==='leaves'?C.A:C.g,2)}
       if(sc.t>1.5){sc.t=0;sc.stage++;if(sc.stage>=4){if(season.scene==='leaves'){me.mode='dive';me.vy=-300;me.t=0}else done()}}}
     else if(me.mode==='dive'){me.x+=60*dt;if(me.y>=G-.5&&me.t>.2){for(let i=0;i<14;i++)parts.push({x:sc.x+Math.random()*20-10,y:G-8,vx:Math.random()*160-80,vy:-120-Math.random()*120,c:C[['A','Y','R'][i%3]],t:0,leaf:1});me.x=spot;done()}}
-    else if(me.mode==='read'){if(me.t>3.2){me.mode='idle';me.t=0;books.shift();hearts(2)}}
+    else if(me.mode==='read'){if(me.t>3.2){me.mode='idle';me.t=0;books.shift();hearts(2);syncToysRef()}}
     else if(me.mode==='sleep'){if(Math.random()<dt*.8)fx.push({k:'s',s:'z',x:me.x+24,y:me.y-40,t:0})}
     else if(onG){
       const target=books.find(b=>b.y>=G-1);
@@ -3106,7 +3106,8 @@ function startBuddy(){
       if(ball.y>G-6){ball.y=G-6;ball.vy=-ball.vy*.6;ball.vx*=.92;if(Math.abs(ball.vy)<30)ball.vy=0}
       if(ball.x<6||ball.x>W-6){ball.vx=-ball.vx*.8;ball.x=Math.max(6,Math.min(W-6,ball.x))}
       if(ball.y<6){ball.y=6;ball.vy=Math.abs(ball.vy)}
-      if(Math.abs(ball.vx)<4&&ball.vy===0&&(ball.rest=(ball.rest||0)+dt)>6)ball=null}
+      ball.age=(ball.age||0)+dt;
+      if(ball.age>30||(Math.abs(ball.vx)<4&&ball.vy===0&&(ball.rest=(ball.rest||0)+dt)>6)){ball=null;say('phew, tired!');syncToysRef()}}
     books.forEach(b=>{b.vy+=800*dt;b.y+=b.vy*dt;if(b.y>G){b.y=G;b.vy=0}});
     parts.forEach(q=>{q.t+=dt;q.vy+=500*dt;q.x+=q.vx*dt;q.y+=q.vy*dt});parts=parts.filter(q=>q.t<1&&q.y<G);
     flakes.forEach(f=>{f.y+=f.v*dt;f.x+=f.dx*dt;if(f.y>G){f.y=-4;f.x=Math.random()*W}});
@@ -3134,7 +3135,7 @@ function startBuddy(){
   const onMe=(px,py)=>px>me.x-6&&px<me.x+36&&py>me.y-46&&py<me.y+4;
   const onScene=(px,py)=>sc.stage>=4&&Math.abs(px-sc.x)<28&&py>G-64;
   cv.addEventListener('pointerdown',e=>{const {px,py}=pos(e);wake();
-    if(ball&&Math.hypot(px-ball.x,py-ball.y)<18){ball.vx=(ball.x-px)*25+(Math.random()-.5)*80;ball.vy=-300;ball.rest=0;return}
+    if(ball&&Math.hypot(px-ball.x,py-ball.y)<18){stopBall();return}
     if(onMe(px,py)){drag={sx:px,sy:py,moved:false,ox:px-me.x,oy:py-me.y,ly:py};try{cv.setPointerCapture(e.pointerId)}catch(_){}return}
     if(onScene(px,py)&&me.mode==='idle'){sc.stage=0;me.mode='arrive';me.x=Math.min(me.x,sc.x-54);say('again!')}});
   cv.addEventListener('pointermove',e=>{if(!drag)return;const {px,py}=pos(e);
@@ -3144,10 +3145,16 @@ function startBuddy(){
     me.held=false;drag=null};
   cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
   const wrap=cv.closest('.buddy');
+  const toyBtn=k=>wrap.querySelector(`[data-toy="${k}"]`);
+  const syncToys=()=>{toyBtn('ball').classList.toggle('on',!!ball);toyBtn('book').classList.toggle('on',books.length>0)};
+  stopBall=()=>{if(!ball)return;ball=null;say('all done!');syncToys()};
+  const stopBooks=()=>{books=[];if(me.mode==='read'){me.mode='idle';me.t=0}say('later!');syncToys()};
+  syncToysRef=syncToys;
   wrap.querySelectorAll('[data-toy]').forEach(b=>b.onclick=()=>{wake();const k=b.dataset.toy;
-    if(k==='ball'){ball={x:me.x<W/2?W-60:20,y:12,vx:me.x<W/2?-140:140,vy:0};say('ball!')}
-    else if(k==='book'){if(books.length<3)books.push({x:20+Math.random()*Math.max(20,sc.x-90),y:0,vy:0})}
-    else{hearts(5);if(me.y>=G-1)me.vy=-150;say('purr')}});
+    if(k==='ball'){if(ball)stopBall();else{ball={x:me.x<W/2?W-60:20,y:12,vx:me.x<W/2?-140:140,vy:0,age:0};say('ball!')}}
+    else if(k==='book'){if(books.length)stopBooks();else books.push({x:20+Math.random()*Math.max(20,sc.x-90),y:0,vy:0})}
+    else{hearts(5);if(me.y>=G-1)me.vy=-150;say('purr')}
+    syncToys()});
 }
 
 /* boot */
