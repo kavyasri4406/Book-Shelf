@@ -1,7 +1,7 @@
 {
   "name": "book-shelf",
   "productName": "Book Shelf",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Book Shelf reading tracker",
   "author": "Book Shelf",
   "main": "main.js",
