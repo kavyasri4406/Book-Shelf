@@ -295,6 +295,8 @@
   .avatar.big{width:68px;height:68px;font-size:32px;border-radius:16px}
   .hcard{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
   .hrow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--muted)}.hrow b{color:var(--fg)}
+  .buddy{position:relative;margin:-8px 0 -1px}.buddy canvas{display:block;width:100%;height:96px;touch-action:none;cursor:pointer}
+  .btoys{position:absolute;top:2px;right:0;display:flex;gap:6px}.btoys button{width:30px;height:30px;border-radius:50%;background:var(--card2);color:var(--muted);display:flex;align-items:center;justify-content:center}.btoys svg{width:16px;height:16px}
   .nextc{background:var(--accent);color:var(--accentfg);border-radius:20px;padding:16px;margin-bottom:12px}
   .nrow{display:flex;gap:14px;align-items:center;margin-bottom:14px}
   .nrow i{display:block;font:italic 13px Georgia,serif;opacity:.85}.nrow b{display:block;font:700 21px/1.15 Georgia,serif;margin:2px 0 4px}.nrow span{display:block;font-size:12px;opacity:.85}
@@ -1668,6 +1670,7 @@ function vSettings(){
         `<button class="btn" id="mkl">${ic(LINK)} Create share link</button>${auth?'':'<div class="muted" style="font-size:12px;text-align:center;margin-top:-4px">Needs an account, so others can open your saved shelf.</div>'}`}
       <div class="sect">App</div>
       ${installHTML()}
+      <button class="btn" id="bbtog">Book buddy on Home: ${S.buddy===false?'Off':'On'}</button>
       <div class="sect">Library</div>
       <div class="tile"><b>${S.books.length}</b><span>books · ${S.sessions.length} sessions · ${S.notes.length} notes</span></div>
       <button class="btn" id="ex">Export backup (JSON)</button>
@@ -1676,6 +1679,7 @@ function vSettings(){
       <button class="btn r" id="clr">Erase all data</button>
     </div>
     <p class="muted center" style="font-size:12px;margin-top:24px">Book Shelf version ${APP_VERSION}<br>Covers from Open Library & Google Books.<br>Shelf images from Poly Haven and Wikimedia Commons: <a href="assets/CREDITS.txt" target="_blank" style="color:inherit">image credits</a>.</p>`;
+  $('#bbtog').onclick=()=>{S.buddy=S.buddy===false?true:false;save();$('#bbtog').textContent='Book buddy on Home: '+(S.buddy===false?'Off':'On');toast(S.buddy===false?'Book buddy hidden':'Book buddy is back on Home')};
   $('#ex').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='books-backup.json';a.click()};
   $('#im').onclick=()=>$('#f').click();
   $('#f').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());if(!j.books)throw 0;S=j;ensure();save();toast('Imported');render()}catch(_){toast('Invalid file')}};
@@ -1967,7 +1971,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;toast('Installed')})
 // the visible page height (not the keyboard-shrunk one), so the tab bar sits on the real bottom edge
 (()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
   fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
-const APP_VERSION='10 Dec 2026 · 24';   // shown in Profile, so you can tell which version a phone has
+const APP_VERSION='28 Dec 2026 · 25';   // shown in Profile, so you can tell which version a phone has
 if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
@@ -2266,7 +2270,7 @@ function vHome(){
   const last=S.notes.slice().sort((a,c)=>c.date.localeCompare(a.date))[0],lb=last&&book(last.bookId);
   const v=$('#view');
   v.innerHTML=`<div class="hhead">${avatarHTML()}<div style="flex:1"><i>${greet}</i><b>${esc(profileName())}</b></div>${streakChip()}</div>
-    ${b?`<div class="nextc"><div class="nrow"><button class="ncov" id="hcov">${coverHTML(b)}</button><div><i>You are reading</i><b>${esc(b.title)}</b><span>${esc(b.author||'')}</span>
+    ${buddyHTML()}${b?`<div class="nextc"><div class="nrow"><button class="ncov" id="hcov">${coverHTML(b)}</button><div><i>You are reading</i><b>${esc(b.title)}</b><span>${esc(b.author||'')}</span>
         <div class="nbar"><em style="width:${pct(b)}%"></em></div><span>${b.pages?`${pct(b)}% · ${b.current} / ${b.pages}`:`page ${b.current}`}</span></div></div>
         <button class="btn cream" id="hgo">${S.timer&&S.timer.bookId===b.id?'Session running':'Start session'}</button>
         <div class="row" style="margin-top:8px"><button class="btn ol" id="hlog">Log pages</button>${reading.length>1?'<button class="btn ol" id="hsw">Switch book</button>':''}</div></div>`:
@@ -2283,6 +2287,7 @@ function vHome(){
     <button class="hcard hpick" id="hnext"><b>What should I read next?</b><span>Pick a mood and spin the wheel</span></button>
     ${upNextHTML()}
     <button class="hcard wrapc" id="hwrap"><i>Wrap up</i><b>${now.toLocaleString('en',{month:'long'})} <em>so far</em></b></button>`;
+  startBuddy();
   if(b){
     $('#hcov').onclick=()=>openBookPage(b);
     $('#hgo').onclick=()=>timerModal(b);
@@ -2981,6 +2986,168 @@ function vWish(noFetch){
   v.querySelectorAll('[data-wt]').forEach(x=>x.onclick=()=>{toggleWish(book(x.dataset.wt));vWish()});
   v.querySelectorAll('[data-wb]').forEach(x=>x.onclick=()=>{const b=book(x.dataset.wb);b.bought={date:today(),price:b.price||''};delete b.wish;save();
     toast(`Bought ${b.title}${b.bought.price?' for '+money(b.bought.price):''}. Enjoy it!`);vWish()});
+}
+
+
+/* ---------- book buddy: a little pixel book that lives on Home, wears a hat for the season and builds something seasonal ---------- */
+const BUDDY_C={r:'#c8473f',d:'#8e2c27',p:'#f3e6cc',k:'#1a1210',w:'#ffffff',f:'#5a3a2a',
+  b:'#3d6fd1',B:'#2a4f9e',o:'#f0f0f0',R:'#d63a3a',W:'#fafafa',g:'#4f9a4a',P:'#f08bb4',Y:'#f5c542',s:'#e7c47a',S:'#b8913f',
+  A:'#c8692a',a:'#8a4418',K:'#3a2a4a',V:'#8a5bd6',n:'#2b2b2b'};
+const BUDDY_BODY=['.rrrrrrrp.','.rkrrrkrp.','.rwrrrwrp.','.rrrrrrrp.','.rrrddrrp.','.rrrrrrrp.','.drrrrrrp.'];
+const BUDDY_BLINK=['.rrrrrrrp.','.rrrrrrrp.','.rkrrrkrp.','.rrrrrrrp.','.rrrddrrp.','.rrrrrrrp.','.drrrrrrp.'];
+const BUDDY_SLEEP=['.rrrrrrrp.','.rrrrrrrp.','.kkrrkkrp.','.rrrrrrrp.','.rrrrrrrp.','.rrrrrrrp.','.drrrrrrp.'];
+const BUDDY_READ=['.rrrrrrrp.','.rrrrrrrp.','.rkkrkkrp.','.rrrrrrrp.','pppppppppp','pppkpppkpp','.pppppppp.'];
+const BUDDY_HATS={
+  beanie:['....oo....','..bbbbbb..','.bBbBbBbb.','.bbbbbbbb.'],
+  santa:['........WW','.....RRRWW','...RRRRR..','.WWWWWWWW.'],
+  party:['....Y.....','....P.....','...PYP....','..PYPYP...'],
+  flowers:['..........','..........','.P.Y.P.Y..','.gggggggg.'],
+  straw:['..........','...ssss...','..sRRRRs..','ssssssssss'],
+  beret:['.....a....','..AAAAAA..','.AAAAAAAA.','..........'],
+  witch:['....KK....','...KKK....','..KVVVK...','KKKKKKKKKK']};
+// which hat and what it builds, from the date
+function buddySeason(d=new Date()){
+  const m=d.getMonth()+1,day=d.getDate();
+  if(m===12&&day>=15)return {hat:'santa',scene:'tree',say:'Merry reading!'};
+  if(m===1&&day<=3)return {hat:'party',scene:'snowman',say:'Happy new year!'};
+  if(m===10&&day>=24)return {hat:'witch',scene:'pumpkin',say:'Spooky reads!'};
+  if(m===12||m<=2)return {hat:'beanie',scene:'snowman',say:'Brr!'};
+  if(m<=5)return {hat:'flowers',scene:'flower',say:'Spring!'};
+  if(m<=8)return {hat:'straw',scene:'castle',say:'Beach day!'};
+  return {hat:'beret',scene:'leaves',say:'Crunchy leaves!'};
+}
+const BUDDY_ICONS={ball:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3.5 9.5c5 1 12 1 17 0M3.5 14.5c5-1 12-1 17 0',
+  book:'M4 5h7v15H4zM13 5h7v15h-7z',pet:'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z'};
+function buddyHTML(){
+  if(S.buddy===false)return '';
+  return `<div class="buddy"><canvas id="bcv" aria-label="Your book buddy. Tap it to play."></canvas>
+    <div class="btoys">${[['ball','Throw the ball'],['book','Drop a book'],['pet','Pet the buddy']].map(([k,l])=>`<button data-toy="${k}" aria-label="${l}" title="${l}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${BUDDY_ICONS[k]}"/></svg></button>`).join('')}</div></div>`;
+}
+function startBuddy(){
+  const cv=$('#bcv');if(!cv)return;
+  const x=cv.getContext('2d'),P=3,season=buddySeason(),C=BUDDY_C,hat=BUDDY_HATS[season.hat];
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W=0,H=0;const H0=96;
+  const size=()=>{const dpr=Math.min(2,devicePixelRatio||1);W=Math.max(200,Math.round(cv.clientWidth));H=H0;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);x.imageSmoothingEnabled=false};
+  size();
+  const fg=getComputedStyle(document.documentElement).getPropertyValue('--fg').trim()||'#eee';
+  const G=H;                                                    // the buddy stands on the top edge of the card below
+  // the creation sits near the right; it is built once a day, then stays built
+  const key='bb-built',built=(()=>{try{return localStorage.getItem(key)===today()+season.scene}catch(e){return false}})();
+  const sc={x:W-58,stage:built||reduce?4:0,t:0};
+  const me={x:built||reduce?40:-34,y:G,vy:0,dir:1,step:0,mode:built||reduce?'idle':'arrive',t:0,blink:0,held:false,idle:0};
+  let ball=null,books=[],fx=[],parts=[],flakes=[],last=performance.now(),drag=null;
+  if(season.scene==='snowman'||season.scene==='tree')for(let i=0;i<14;i++)flakes.push({x:Math.random()*W,y:Math.random()*H,v:12+Math.random()*16,dx:Math.random()*8-4});
+  if(season.scene==='leaves')for(let i=0;i<6;i++)flakes.push({x:Math.random()*W,y:Math.random()*H,v:14+Math.random()*10,dx:Math.random()*20-10,leaf:1,c:['A','Y','R'][i%3]});
+  const rows=(r,X,Y,flip)=>{const w=r[0].length;for(let j=0;j<r.length;j++)for(let i=0;i<w;i++){const c=r[j][flip?w-1-i:i];if(c==='.')continue;x.fillStyle=C[c];x.fillRect(Math.round(X+i*P),Math.round(Y+j*P),P,P)}};
+  const cell=(cx,cy,col)=>{x.fillStyle=col;x.fillRect(Math.round(cx),Math.round(cy),P,P)};
+  const disc=(cx,cy,r,col,edge)=>{for(let j=-r;j<=r;j+=P)for(let i=-r;i<=r;i+=P){const d=Math.hypot(i,j);if(d<=r){x.fillStyle=edge&&d>r-P?edge:col;x.fillRect(Math.round(cx+i),Math.round(cy+j),P,P)}}};
+  const say=s=>fx.push({k:'s',s,x:Math.min(W-70,me.x+28),y:me.y-48,t:0});
+  const hearts=n=>{for(let i=0;i<n;i++)fx.push({k:'h',x:me.x+6+Math.random()*16,y:me.y-46-Math.random()*6,t:-i*.15})};
+  const puff=(col,n=3)=>{for(let i=0;i<n;i++)parts.push({x:sc.x+Math.random()*20-10,y:G-6-Math.random()*10,vx:Math.random()*60-30,vy:-60-Math.random()*60,c:col,t:0})};
+  const wake=()=>{me.idle=0;if(me.mode==='sleep'){me.mode='idle';say('oh, hi!')}};
+  // ---- the seasonal creations, drawn by stage (1 to 4); p = how far the current stage has grown (0 to 1) ----
+  const SCENES={
+    snowman(st,p){const X=sc.x,e='#b9c6d3';
+      if(st>=1)disc(X,G-14,st===1?Math.round(4+10*p):14,C.W,e);
+      if(st>=2)disc(X,G-36,st===2?Math.round(3+7*p):10,C.W,e);
+      if(st>=3)disc(X,G-52,st===3?Math.round(2+5*p):7,C.W,e);
+      if(st>=4){cell(X-4,G-55,C.k);cell(X+2,G-55,C.k);x.fillStyle=C.A;x.fillRect(X,G-51,7,3);cell(X-1,G-38,C.k);cell(X-1,G-31,C.k);
+        x.fillStyle=C.n;x.fillRect(X-9,G-60,19,3);x.fillRect(X-6,G-70,13,10);x.fillStyle=C.R;x.fillRect(X-6,G-63,13,3);
+        x.fillStyle=C.a;x.fillRect(X-24,G-40,14,2);x.fillRect(X-26,G-43,2,3);x.fillRect(X+11,G-42,14,2);x.fillRect(X+24,G-45,2,3)}},
+    tree(st,p){const X=sc.x;
+      if(st>=1){x.fillStyle=C.a;x.fillRect(X-3,G-9,6,9);const w=st===1?16*p+6:22;x.fillStyle=C.g;for(let j=0;j<4;j++)x.fillRect(X-w+j*4,G-12-j*P,(w-j*4)*2,P)}
+      if(st>=2){const w=st===2?12*p+4:16;x.fillStyle=C.g;for(let j=0;j<4;j++)x.fillRect(X-w+j*4,G-24-j*P,(w-j*4)*2,P)}
+      if(st>=3){const w=st===3?8*p+3:11;x.fillStyle=C.g;for(let j=0;j<4;j++)x.fillRect(X-w+j*3,G-36-j*P,(w-j*3)*2,P)}
+      if(st>=4){[[-12,-14,'R'],[8,-16,'Y'],[-6,-27,'b'],[6,-26,'R'],[0,-37,'Y'],[-14,-11,'P'],[13,-12,'b']].forEach(([i,j,c],n)=>cell(X+i,G+j,(Math.floor(performance.now()/400)+n)%3?C[c]:C.W));
+        x.fillStyle=C.Y;x.fillRect(X-1,G-52,3,9);x.fillRect(X-4,G-49,9,3)}},
+    flower(st,p){const X=sc.x;x.fillStyle=C.a;x.fillRect(X-12,G-4,24,4);
+      if(st>=2){const h=st===2?Math.round(4+8*p):(st>=3?34:12);x.fillStyle=C.g;x.fillRect(X-1,G-4-h,3,h)}
+      if(st>=3){const k=st===3?p:1;x.fillStyle=C.g;x.fillRect(X-9*k,G-18,9*k,3);x.fillRect(X+2,G-24,9*k,3)}
+      if(st>=4){const pet=C.P;[[0,-9],[-7,-2],[7,-2],[-4,5],[4,5]].forEach(([i,j])=>disc(X+i,G-42+j,4,pet));disc(X,G-41,3,C.Y)}},
+    castle(st,p){const X=sc.x,sand=C.s,dark=C.S;
+      if(st>=1){const h=st===1?Math.round(4+8*p):12;x.fillStyle=sand;x.fillRect(X-22,G-h,44,h);x.fillStyle=dark;x.fillRect(X-22,G-h,44,2)}
+      if(st>=2){const h=st===2?Math.round(14*p):14;x.fillStyle=sand;x.fillRect(X-22,G-12-h,10,h);x.fillRect(X+12,G-12-h,10,h);
+        if(st>2){x.fillRect(X-24,G-29,3,3);x.fillRect(X-17,G-29,3,3);x.fillRect(X+10,G-29,3,3);x.fillRect(X+19,G-29,3,3)}}
+      if(st>=3){const h=st===3?Math.round(22*p):22;x.fillStyle=sand;x.fillRect(X-7,G-12-h,14,h);x.fillStyle=dark;x.fillRect(X-2,G-8,4,8)}
+      if(st>=4){x.fillStyle=C.a;x.fillRect(X,G-46,2,12);x.fillStyle=C.R;x.fillRect(X+2,G-46,8,5)}},
+    leaves(st,p){const X=sc.x,h=st>=4?7:Math.max(1,Math.round((st-1+p)*7/3));   // a dome of leaves, rows of cells
+      for(let j=0;j<h;j++){const half=Math.round(Math.sqrt(Math.max(0,1-(j/7)**2))*8);
+        for(let i=-half;i<=half;i++)cell(X+i*P,G-P-j*P,C[['A','Y','R','a','A'][(i*7+j*13+50)%5]])}},
+    pumpkin(st,p){const X=sc.x;
+      if(st>=1){const r=st===1?Math.round(4+8*p):12;disc(X-5,G-r,r,C.A,C.a);disc(X+5,G-r,r,C.A,C.a)}
+      if(st>=2){x.fillStyle=C.g;x.fillRect(X-1,G-30,3,7)}
+      if(st>=3){const face=st>=4&&Math.floor(performance.now()/300)%4?C.Y:C.a;x.fillStyle=face;x.fillRect(X-9,G-17,5,4);x.fillRect(X+4,G-17,5,4);x.fillRect(X-7,G-8,14,3);x.fillRect(X-4,G-11,3,3);x.fillRect(X+2,G-11,3,3)}}};
+  const done=()=>{sc.stage=4;me.mode='idle';me.t=0;hearts(3);say(season.say);try{localStorage.setItem(key,today()+season.scene)}catch(e){}};
+  function tick(now){
+    if(!cv.isConnected)return;
+    const dt=Math.min(.05,(now-last)/1000);last=now;me.t+=dt;me.idle+=dt;
+    if(Math.round(cv.clientWidth)!==W){size();sc.x=W-58}
+    if(me.blink>0)me.blink-=dt;else if(Math.random()<dt*.5)me.blink=.12;
+    if(!me.held){me.vy+=900*dt;me.y+=me.vy*dt;if(me.y>=G){me.y=G;if(me.vy>220){me.vy=-me.vy*.35;say('oof')}else me.vy=0}}
+    const onG=me.y>=G-.5&&!me.held,spot=sc.x-54;
+    if(me.mode==='arrive'){me.dir=1;if(me.x<spot){me.x+=70*dt;me.step+=dt*9}else{me.mode='build';sc.stage=1;sc.t=0;say('let me make something…')}}
+    else if(me.mode==='build'){
+      sc.t+=dt;me.dir=1;if(onG&&me.t>.32){me.vy=-110;me.t=0;puff(season.scene==='snowman'||season.scene==='tree'?'#dfe8f0':season.scene==='castle'?C.s:season.scene==='leaves'?C.A:C.g,2)}
+      if(sc.t>1.5){sc.t=0;sc.stage++;if(sc.stage>=4){if(season.scene==='leaves'){me.mode='dive';me.vy=-300;me.t=0}else done()}}}
+    else if(me.mode==='dive'){me.x+=60*dt;if(me.y>=G-.5&&me.t>.2){for(let i=0;i<14;i++)parts.push({x:sc.x+Math.random()*20-10,y:G-8,vx:Math.random()*160-80,vy:-120-Math.random()*120,c:C[['A','Y','R'][i%3]],t:0,leaf:1});me.x=spot;done()}}
+    else if(me.mode==='read'){if(me.t>3.2){me.mode='idle';me.t=0;books.shift();hearts(2)}}
+    else if(me.mode==='sleep'){if(Math.random()<dt*.8)fx.push({k:'s',s:'z',x:me.x+24,y:me.y-40,t:0})}
+    else if(onG){
+      const target=books.find(b=>b.y>=G-1);
+      if(target){const dx=target.x-me.x-15;me.dir=Math.sign(dx)||1;if(Math.abs(dx)<5){me.mode='read';me.t=0}else{me.x+=me.dir*75*dt;me.step+=dt*9}}
+      else if(ball){const dx=ball.x-(me.x+15);me.dir=Math.sign(dx)||1;if(Math.abs(dx)<14&&ball.y>G-40){ball.vx=me.dir*(170+Math.random()*120);ball.vy=-220-Math.random()*120;say('kick!')}else{me.x+=me.dir*85*dt;me.step+=dt*10}}
+      else{if(me.idle>25&&!reduce){me.mode='sleep';me.t=0}
+        else if(!reduce){if(Math.random()<dt*.35)me.dir*=-1;if(me.t%6<4.5){me.x+=me.dir*22*dt;me.step+=dt*5}else me.step=0}}}
+    const maxX=sc.stage>=1&&me.mode!=='arrive'&&me.mode!=='dive'&&!me.held?sc.x-54:W-30;   // stay beside the creation, not inside it
+    me.x=Math.max(0,Math.min(maxX,me.x));
+    if(onG&&me.mode==='idle'&&(me.x<=0||me.x>=maxX))me.dir*=-1;
+    if(ball&&!(drag&&drag.ball)){ball.vy+=700*dt;ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
+      if(ball.y>G-6){ball.y=G-6;ball.vy=-ball.vy*.6;ball.vx*=.92;if(Math.abs(ball.vy)<30)ball.vy=0}
+      if(ball.x<6||ball.x>W-6){ball.vx=-ball.vx*.8;ball.x=Math.max(6,Math.min(W-6,ball.x))}
+      if(ball.y<6){ball.y=6;ball.vy=Math.abs(ball.vy)}
+      if(Math.abs(ball.vx)<4&&ball.vy===0&&(ball.rest=(ball.rest||0)+dt)>6)ball=null}
+    books.forEach(b=>{b.vy+=800*dt;b.y+=b.vy*dt;if(b.y>G){b.y=G;b.vy=0}});
+    parts.forEach(q=>{q.t+=dt;q.vy+=500*dt;q.x+=q.vx*dt;q.y+=q.vy*dt});parts=parts.filter(q=>q.t<1&&q.y<G);
+    flakes.forEach(f=>{f.y+=f.v*dt;f.x+=f.dx*dt;if(f.y>G){f.y=-4;f.x=Math.random()*W}});
+    fx.forEach(f=>f.t+=dt);fx=fx.filter(f=>f.t<1.6);
+    // draw
+    x.clearRect(0,0,W,H);
+    flakes.forEach(f=>{if(f.leaf)cell(f.x,f.y,C[f.c]);else{x.fillStyle='#c9dcee';x.globalAlpha=.8;x.fillRect(Math.round(f.x),Math.round(f.y),2,2);x.globalAlpha=1}});
+    if(sc.stage>=1)SCENES[season.scene](sc.stage,sc.stage<4?Math.min(1,sc.t/1.2):1);
+    books.forEach(b=>{x.fillStyle='#6b8f5a';x.fillRect(b.x-9,b.y-8,18,8);x.fillStyle=C.p;x.fillRect(b.x+6,b.y-7,3,6)});
+    if(ball){x.fillStyle='#e0a04a';x.beginPath();x.arc(ball.x,ball.y,6,0,7);x.fill();x.fillStyle='#b5762a';x.fillRect(ball.x-6,ball.y-1,12,2)}
+    parts.forEach(q=>cell(q.x,q.y,q.c));
+    const body=me.mode==='read'?BUDDY_READ:me.mode==='sleep'?BUDDY_SLEEP:me.blink>0?BUDDY_BLINK:BUDDY_BODY;
+    const moving=(me.mode==='arrive'||me.mode==='idle')&&Math.floor(me.step)%2;
+    const X=me.x,Y=me.y-(hat.length+body.length+2)*P+(moving?-1:0),flip=me.dir<0;
+    rows(hat,X,Y,flip);rows(body,X,Y+hat.length*P,flip);
+    if(me.mode!=='read'){const fy=Y+(hat.length+body.length)*P,a=moving?1:0;x.fillStyle=C.f;x.fillRect(X+2*P,fy,P,P*(a?2:1)+(a?0:P));x.fillRect(X+6*P,fy,P,P*(a?1:2))}
+    fx.forEach(f=>{if(f.t<0)return;const s=Math.max(0,1-f.t/1.4);x.globalAlpha=s;
+      if(f.k==='h'){x.fillStyle='#e8596b';const hx=f.x,hy=f.y-f.t*30;[[1,0],[3,0],[0,1],[1,1],[2,1],[3,1],[4,1],[1,2],[2,2],[3,2],[2,3]].forEach(([i,j])=>x.fillRect(hx+i*2,hy+j*2,2,2))}
+      else{x.fillStyle=fg;x.font='12px ui-monospace,monospace';x.fillText(f.s,f.x,f.y-f.t*16)}
+      x.globalAlpha=1});
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+  const pos=e=>{const r=cv.getBoundingClientRect();return {px:(e.clientX-r.left)*W/r.width,py:(e.clientY-r.top)*H/r.height}};
+  const onMe=(px,py)=>px>me.x-6&&px<me.x+36&&py>me.y-46&&py<me.y+4;
+  const onScene=(px,py)=>sc.stage>=4&&Math.abs(px-sc.x)<28&&py>G-64;
+  cv.addEventListener('pointerdown',e=>{const {px,py}=pos(e);wake();
+    if(ball&&Math.hypot(px-ball.x,py-ball.y)<18){ball.vx=(ball.x-px)*25+(Math.random()-.5)*80;ball.vy=-300;ball.rest=0;return}
+    if(onMe(px,py)){drag={sx:px,sy:py,moved:false,ox:px-me.x,oy:py-me.y,ly:py};try{cv.setPointerCapture(e.pointerId)}catch(_){}return}
+    if(onScene(px,py)&&me.mode==='idle'){sc.stage=0;me.mode='arrive';me.x=Math.min(me.x,sc.x-54);say('again!')}});
+  cv.addEventListener('pointermove',e=>{if(!drag)return;const {px,py}=pos(e);
+    if(Math.hypot(px-drag.sx,py-drag.sy)>4){drag.moved=true;me.held=true;if(me.mode==='read'||me.mode==='sleep')me.mode='idle'}
+    if(me.held){me.vy=(py-drag.ly)*40;me.x=Math.max(0,Math.min(W-30,px-drag.ox));me.y=Math.min(G,py-drag.oy);drag.ly=py}});
+  const up=()=>{if(!drag)return;if(!drag.moved&&me.y>=G-1){me.vy=-320;hearts(1);say(['hi!','hehe','boop'][Math.floor(Math.random()*3)])}else if(me.held&&me.y<G-10)say('wheee');
+    me.held=false;drag=null};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  const wrap=cv.closest('.buddy');
+  wrap.querySelectorAll('[data-toy]').forEach(b=>b.onclick=()=>{wake();const k=b.dataset.toy;
+    if(k==='ball'){ball={x:me.x<W/2?W-60:20,y:12,vx:me.x<W/2?-140:140,vy:0};say('ball!')}
+    else if(k==='book'){if(books.length<3)books.push({x:20+Math.random()*Math.max(20,sc.x-90),y:0,vy:0})}
+    else{hearts(5);if(me.y>=G-1)me.vy=-150;say('purr')}});
 }
 
 /* boot */
