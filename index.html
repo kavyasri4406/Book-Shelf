@@ -1988,7 +1988,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;toast('Installed')})
 // the visible page height (not the keyboard-shrunk one), so the tab bar sits on the real bottom edge
 (()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
   fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
-const APP_VERSION='28 Dec 2026 · 27';   // shown in Profile, so you can tell which version a phone has
+const APP_VERSION='28 Dec 2026 · 28';   // shown in Profile, so you can tell which version a phone has
 if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
@@ -3025,6 +3025,14 @@ const BUDDY_C={r:'#c8473f',d:'#8e2c27',p:'#f3e6cc',k:'#1a1210',w:'#ffffff',f:'#5
 const BUDDY_BODY=['.rrrrrrrp.','.rkrrrkrp.','.rwrrrwrp.','.rrrrrrrp.','.rrrddrrp.','.rrrrrrrp.','.drrrrrrp.'];
 const BUDDY_BLINK=['.rrrrrrrp.','.rrrrrrrp.','.rkrrrkrp.','.rrrrrrrp.','.rrrddrrp.','.rrrrrrrp.','.drrrrrrp.'];
 const BUDDY_SLEEP=['.rrrrrrrp.','.rrrrrrrp.','.kkrrkkrp.','.rrrrrrrp.','.rrrrrrrp.','.rrrrrrrp.','.drrrrrrp.'];
+const BUDDY_NAP=['.rrrrrrrp.','rrkkrkkrpp','.rrrrrrrp.','.drrrrrrp.'];
+const BUDDY_NAP2=['.rrrrrrrp.','.rrrrrrrp.','rrkkrkkrpp','.rrrrrrrp.','.drrrrrrp.'];
+const BUDDY_STRETCH=['.rrrrrrrp.','.rkrrrkrp.','.rwrrrwrp.','.rrrrrrrp.','.rrrrrrrp.','.rrrddrrp.','.rrrrrrrp.','.drrrrrrp.'];
+// when the app was last used, so the buddy can be found asleep after a long time away
+let buddyPoke=null,bbLastW=0;
+const bbAct=()=>{const n=Date.now();if(n-bbLastW>2e4){bbLastW=n;try{localStorage.setItem('bb-last',n)}catch(e){}}if(buddyPoke)buddyPoke()};
+['pointerdown','keydown','wheel','touchstart','scroll'].forEach(ev=>addEventListener(ev,bbAct,{passive:true,capture:true}));
+document.addEventListener('visibilitychange',()=>{try{if(document.hidden)localStorage.setItem('bb-last',Date.now());else if(buddyPoke)buddyPoke('back')}catch(e){}});
 const BUDDY_READ=['.rrrrrrrp.','.rrrrrrrp.','.rkkrkkrp.','.rrrrrrrp.','pppppppppp','pppkpppkpp','.pppppppp.'];
 const BUDDY_HATS={
   beanie:['....oo....','..bbbbbb..','.bBbBbBbb.','.bbbbbbbb.'],
@@ -3059,12 +3067,17 @@ function startBuddy(){
   let W=0,H=0;const H0=96;
   const size=()=>{const dpr=Math.min(2,devicePixelRatio||1);W=Math.max(200,Math.round(cv.clientWidth));H=H0;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);x.imageSmoothingEnabled=false};
   size();
-  const fg=getComputedStyle(document.documentElement).getPropertyValue('--fg').trim()||'#eee';
+  const fg=getComputedStyle(document.documentElement).getPropertyValue('--fg').trim()||'#eee',fgMuted=getComputedStyle(document.documentElement).getPropertyValue('--muted').trim()||'#999';
   const G=H;                                                    // the buddy stands on the top edge of the card below
   // the creation sits near the right; it is built once a day, then stays built
   const key='bb-built',built=(()=>{try{return localStorage.getItem(key)===today()+season.scene}catch(e){return false}})();
   const sc={x:W-58,stage:built||reduce?4:0,t:0};
   const me={x:built||reduce?40:-34,y:G,vy:0,dir:1,step:0,mode:built||reduce?'idle':'arrive',t:0,blink:0,held:false,idle:0};
+  const awayFor=()=>{try{const l=+localStorage.getItem('bb-last');return l?Date.now()-l:0}catch(e){return 0}};
+  // away for 30 minutes or more: it has dozed off, and wakes up by itself a moment after you arrive
+  const doze=(then)=>{me.after=then||'idle';me.mode='sleep';me.t=0;me.y=G;me.vy=0;me.away=true;me.autoWake=2.6};
+  if(!reduce&&awayFor()>18e5){me.x=40;doze(built?'idle':'arrive')}
+  try{localStorage.setItem('bb-last',Date.now());bbLastW=Date.now()}catch(e){}
   let ball=null,books=[],fx=[],parts=[],flakes=[],last=performance.now(),drag=null,stopBall=()=>{},syncToysRef=()=>{};
   if(season.scene==='snowman'||season.scene==='tree')for(let i=0;i<14;i++)flakes.push({x:Math.random()*W,y:Math.random()*H,v:12+Math.random()*16,dx:Math.random()*8-4});
   if(season.scene==='leaves')for(let i=0;i<6;i++)flakes.push({x:Math.random()*W,y:Math.random()*H,v:14+Math.random()*10,dx:Math.random()*20-10,leaf:1,c:['A','Y','R'][i%3]});
@@ -3074,7 +3087,13 @@ function startBuddy(){
   const say=s=>fx.push({k:'s',s,x:Math.min(W-70,me.x+28),y:me.y-48,t:0});
   const hearts=n=>{for(let i=0;i<n;i++)fx.push({k:'h',x:me.x+6+Math.random()*16,y:me.y-46-Math.random()*6,t:-i*.15})};
   const puff=(col,n=3)=>{for(let i=0;i<n;i++)parts.push({x:sc.x+Math.random()*20-10,y:G-6-Math.random()*10,vx:Math.random()*60-30,vy:-60-Math.random()*60,c:col,t:0})};
-  const wake=()=>{me.idle=0;if(me.mode==='sleep'||me.mode==='worry'){me.mode='idle';say('oh, hi!')}};
+  const wake=()=>{me.idle=0;if(me.mode==='sleep'){me.mode='waking';me.t=0;me.blink=0;me.vy=-140}else if(me.mode==='worry'){me.mode='idle';say('oh, hi!')}};
+  // any touch, scroll or key anywhere in the app wakes it; coming back to the app after 5+ minutes finds it asleep
+  let hiddenAt=0;
+  buddyPoke=k=>{if(!cv.isConnected){buddyPoke=null;return}
+    if(k==='back'){if(hiddenAt&&Date.now()-hiddenAt>3e5&&!reduce&&(me.mode==='idle'||me.mode==='sleep'))doze(me.mode==='sleep'?me.after:'idle');hiddenAt=0;return}
+    wake()};
+  document.addEventListener('visibilitychange',function vis(){if(!cv.isConnected){document.removeEventListener('visibilitychange',vis);return}if(document.hidden)hiddenAt=Date.now()});
   // ---- the seasonal creations, drawn by stage (1 to 4); p = how far the current stage has grown (0 to 1) ----
   const SCENES={
     snowman(st,p){const X=sc.x,e='#b9c6d3';
@@ -3120,6 +3139,7 @@ function startBuddy(){
     else{me.mode='worry';say(streak()?`keep your ${streak()}-day streak?`:'time to read?')}};
   const done=()=>{sc.stage=4;me.mode='idle';me.t=0;hearts(3);say(season.say);try{localStorage.setItem(key,today()+season.scene)}catch(e){}if(react)setTimeout(playReact,1800)};
   if(me.mode==='idle')setTimeout(playReact,500);
+  const afterWake=()=>{if(react&&me.after==='idle')setTimeout(playReact,1200)};
   function tick(now){
     if(!cv.isConnected)return;
     const dt=Math.min(.05,(now-last)/1000);last=now;me.t+=dt;me.idle+=dt;
@@ -3133,7 +3153,13 @@ function startBuddy(){
       if(sc.t>1.5){sc.t=0;sc.stage++;if(sc.stage>=4){if(season.scene==='leaves'){me.mode='dive';me.vy=-300;me.t=0}else done()}}}
     else if(me.mode==='dive'){me.x+=60*dt;if(me.y>=G-.5&&me.t>.2){for(let i=0;i<14;i++)parts.push({x:sc.x+Math.random()*20-10,y:G-8,vx:Math.random()*160-80,vy:-120-Math.random()*120,c:C[['A','Y','R'][i%3]],t:0,leaf:1});me.x=spot;done()}}
     else if(me.mode==='read'){if(me.t>3.2){me.mode='idle';me.t=0;books.shift();hearts(2);syncToysRef()}}
-    else if(me.mode==='sleep'){if(Math.random()<dt*.8)fx.push({k:'s',s:'z',x:me.x+24,y:me.y-40,t:0})}
+    else if(me.mode==='sleep'){me.idle=0;if(me.autoWake&&(me.autoWake-=dt)<=0){me.autoWake=0;wake()}}
+    else if(me.mode==='waking'){me.idle=0;   // eyes open, look left and right, stretch, then wave
+      const t=me.t;
+      if(t>.7&&t<1.6)me.dir=Math.floor((t-.7)/.3)%2?-1:1;
+      if(t>=1.6&&t<1.7)me.dir=1;
+      if(t>2&&t<2.1&&onG)me.vy=-90;
+      if(t>3.6){me.mode=me.after==='arrive'?'arrive':'idle';me.t=0;say(me.away?'you’re back!':'oh, hi!');hearts(2);me.away=false;afterWake();me.after='idle'}}
     else if(me.mode==='dance'){if(onG&&(me.step+=dt)>.3){me.step=0;me.vy=-190;me.dir*=-1;for(let i=0;i<5;i++)parts.push({x:me.x+15,y:me.y-40,vx:Math.random()*160-80,vy:-140-Math.random()*80,c:C[['Y','P','b','R','g'][i]],t:0})}
       if(me.t>3.4){me.mode='idle';me.t=0;me.step=0;hearts(3)}}
     else if(me.mode==='worry'){me.blink=.2;if(me.t>4.5){me.mode='idle';me.t=0}}
@@ -3141,11 +3167,11 @@ function startBuddy(){
       const target=books.find(b=>b.y>=G-1);
       if(target){const dx=target.x-me.x-15;me.dir=Math.sign(dx)||1;if(Math.abs(dx)<5){me.mode='read';me.t=0}else{me.x+=me.dir*75*dt;me.step+=dt*9}}
       else if(ball){const dx=ball.x-(me.x+15);me.dir=Math.sign(dx)||1;if(Math.abs(dx)<14&&ball.y>G-40){ball.vx=me.dir*(170+Math.random()*120);ball.vy=-220-Math.random()*120;say('kick!')}else{me.x+=me.dir*85*dt;me.step+=dt*10}}
-      else{if(me.idle>25&&!reduce){me.mode='sleep';me.t=0}
+      else{if(me.idle>45&&!reduce){me.after='idle';me.away=false;me.autoWake=0;me.mode='sleep';me.t=0}
         else if(!reduce){if(Math.random()<dt*.35)me.dir*=-1;if(me.t%6<4.5){me.x+=me.dir*22*dt;me.step+=dt*5}else me.step=0}}}
-    const maxX=sc.stage>=1&&me.mode!=='arrive'&&me.mode!=='dive'&&!me.held?sc.x-54:W-30;   // stay beside the creation, not inside it
-    me.x=Math.max(0,Math.min(maxX,me.x));
-    if(onG&&me.mode==='idle'&&(me.x<=0||me.x>=maxX))me.dir*=-1;
+    const maxX=sc.stage>=1&&me.mode!=='arrive'&&me.mode!=='dive'&&!me.held?sc.x-54:W-36;   // stay beside the creation, not inside it
+    me.x=Math.max(6,Math.min(maxX,me.x));
+    if(onG&&me.mode==='idle'&&(me.x<=6||me.x>=maxX))me.dir*=-1;
     if(ball&&!(drag&&drag.ball)){ball.vy+=700*dt;ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
       if(ball.y>G-6){ball.y=G-6;ball.vy=-ball.vy*.6;ball.vx*=.92;if(Math.abs(ball.vy)<30)ball.vy=0}
       if(ball.x<6||ball.x>W-6){ball.vx=-ball.vx*.8;ball.x=Math.max(6,Math.min(W-6,ball.x))}
@@ -3163,11 +3189,24 @@ function startBuddy(){
     books.forEach(b=>{x.fillStyle='#6b8f5a';x.fillRect(b.x-9,b.y-8,18,8);x.fillStyle=C.p;x.fillRect(b.x+6,b.y-7,3,6)});
     if(ball){x.fillStyle='#e0a04a';x.beginPath();x.arc(ball.x,ball.y,6,0,7);x.fill();x.fillStyle='#b5762a';x.fillRect(ball.x-6,ball.y-1,12,2)}
     parts.forEach(q=>cell(q.x,q.y,q.c));
-    const body=me.mode==='read'?BUDDY_READ:me.mode==='sleep'?BUDDY_SLEEP:me.blink>0?BUDDY_BLINK:BUDDY_BODY;
+    const wt=me.mode==='waking'?me.t:-1;
+    const body=me.mode==='read'?BUDDY_READ:me.mode==='sleep'?(Math.floor(me.t/1.3)%2?BUDDY_NAP2:BUDDY_NAP):wt>=0&&wt<.25?BUDDY_SLEEP:wt>=1.75&&wt<2.4?BUDDY_STRETCH:me.blink>0?BUDDY_BLINK:BUDDY_BODY;
     const moving=(me.mode==='arrive'||me.mode==='idle')&&Math.floor(me.step)%2;
     const X=me.x,Y=me.y-(hat.length+body.length+2)*P+(moving?-1:0),flip=me.dir<0;
     rows(hat,X,Y,flip);rows(body,X,Y+hat.length*P,flip);
-    if(me.mode!=='read'){const fy=Y+(hat.length+body.length)*P,a=moving?1:0;x.fillStyle=C.f;x.fillRect(X+2*P,fy,P,P*(a?2:1)+(a?0:P));x.fillRect(X+6*P,fy,P,P*(a?1:2))}
+    // chunky arms and legs: legs two cells wide, arms two cells wide and three tall
+    const by=Y+hat.length*P,fy=Y+(hat.length+body.length)*P,arm=(ax,ay,h=3)=>{x.fillStyle=C.d;x.fillRect(ax,ay,P*2,P*h);x.fillStyle=C.r;x.fillRect(ax,ay+P*(h-1),P*2,P)};
+    if(me.mode==='sleep'){x.fillStyle=C.f;x.fillRect(X+2*P,fy,P*2,P*2);x.fillRect(X+6*P,fy,P*2,P*2);
+      const ar=by+P*(body===BUDDY_NAP2?2:1);x.fillStyle=C.d;x.fillRect(X-2*P,ar,P*2,P);x.fillRect(X+10*P,ar,P*2,P);   // arms flopped out flat
+      // z, z z, z z z above its head
+      const n=1+Math.floor(me.t/.6)%3;x.fillStyle=fgMuted;x.font='bold 11px ui-monospace,monospace';x.fillText(Array(n).fill('z').join(' '),X+P,Y-4)}
+    else if(me.mode!=='read'){const a=moving?1:0;x.fillStyle=C.f;x.fillRect(X+2*P,fy,P*2,a?P:P*2);x.fillRect(X+6*P,fy,P*2,P*2);
+      const stretch=wt>=1.75&&wt<2.4,wave=wt>=2.5&&wt<3.6,sw=moving?P:0;
+      if(stretch){arm(X-P,by-P*2);arm(X+9*P,by-P*2)}                                   // arms up in a big stretch
+      else{const waveSide=wave?(flip?'l':'r'):'';
+        if(waveSide!=='l')arm(X-P,by+P*3+(a?sw:0));
+        if(waveSide!=='r')arm(X+9*P,by+P*3+(a?0:sw));
+        if(wave){const up=Math.floor(wt/.18)%2,ax=flip?X-P:X+9*P;arm(ax+(flip?-P:P)*up,by-P)}}}
     fx.forEach(f=>{if(f.t<0)return;const s=Math.max(0,1-f.t/1.4);x.globalAlpha=s;
       if(f.k==='h'){x.fillStyle='#e8596b';const hx=f.x,hy=f.y-f.t*30;[[1,0],[3,0],[0,1],[1,1],[2,1],[3,1],[4,1],[1,2],[2,2],[3,2],[2,3]].forEach(([i,j])=>x.fillRect(hx+i*2,hy+j*2,2,2))}
       else{x.fillStyle=fg;x.font='12px ui-monospace,monospace';x.fillText(f.s,f.x,f.y-f.t*16)}
@@ -3178,12 +3217,12 @@ function startBuddy(){
   const pos=e=>{const r=cv.getBoundingClientRect();return {px:(e.clientX-r.left)*W/r.width,py:(e.clientY-r.top)*H/r.height}};
   const onMe=(px,py)=>px>me.x-6&&px<me.x+36&&py>me.y-46&&py<me.y+4;
   const onScene=(px,py)=>sc.stage>=4&&Math.abs(px-sc.x)<28&&py>G-64;
-  cv.addEventListener('pointerdown',e=>{const {px,py}=pos(e);wake();
+  cv.addEventListener('pointerdown',e=>{const {px,py}=pos(e);if(me.mode==='waking')return;wake();
     if(ball&&Math.hypot(px-ball.x,py-ball.y)<18){stopBall();return}
     if(onMe(px,py)){drag={sx:px,sy:py,moved:false,ox:px-me.x,oy:py-me.y,ly:py};try{cv.setPointerCapture(e.pointerId)}catch(_){}return}
     if(onScene(px,py)&&me.mode==='idle'){sc.stage=0;me.mode='arrive';me.x=Math.min(me.x,sc.x-54);say('again!')}});
   cv.addEventListener('pointermove',e=>{if(!drag)return;const {px,py}=pos(e);
-    if(Math.hypot(px-drag.sx,py-drag.sy)>4){drag.moved=true;me.held=true;if(me.mode==='read'||me.mode==='sleep')me.mode='idle'}
+    if(Math.hypot(px-drag.sx,py-drag.sy)>4){drag.moved=true;me.held=true;if(me.mode==='read'||me.mode==='sleep'||me.mode==='waking')me.mode=me.after==='arrive'?'arrive':'idle'}
     if(me.held){me.vy=(py-drag.ly)*40;me.x=Math.max(0,Math.min(W-30,px-drag.ox));me.y=Math.min(G,py-drag.oy);drag.ly=py}});
   const up=()=>{if(!drag)return;if(!drag.moved&&me.y>=G-1){me.vy=-320;hearts(1);say(['hi!','hehe','boop'][Math.floor(Math.random()*3)])}else if(me.held&&me.y<G-10)say('wheee');
     me.held=false;drag=null};
