@@ -548,7 +548,7 @@ function setStatus(b,st){
 /* ---------- tabs ---------- */
 const ic=d=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 function renderNav(){
-  $('#nav').innerHTML=TABS.map(([k,i,l])=>`<button class="${tab===k?'on':''}" data-t="${k}"><span class="i">${i}</span>${l}</button>`).join('')+(inDesktopApp?'':`<button class="navdl" id="navdl"><span class="i">${ic('M12 3v12M7 10l5 5 5-5M4 19h16')}</span>Desktop app</button>`);
+  $('#nav').innerHTML=TABS.map(([k,i,l])=>`<button class="${tab===k?'on':''}" data-t="${k}"><span class="i">${i}</span>${l}</button>`).join('')+(inDesktopApp?'':`<button class="navdl" id="navdl"><span class="i">${ic('M12 3v12M7 10l5 5 5-5M4 19h16')}</span>Get the app</button>`);
   $('#nav').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;page=null;render()});
   if($('#navdl'))$('#navdl').onclick=appModal;
 }
@@ -2040,7 +2040,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;toast('Installed')})
 // the visible page height (not the keyboard-shrunk one), so the tab bar sits on the real bottom edge
 (()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
   fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
-const APP_VERSION='28 Dec 2026 · 30';   // shown in Profile, so you can tell which version a phone has
+const APP_VERSION='28 Dec 2026 · 31';   // shown in Profile, so you can tell which version a phone has
 if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
@@ -2536,7 +2536,7 @@ function vProfile(){
   $('#pth').onclick=()=>{page={type:'theme'};render()};
   $('#view .row').insertAdjacentHTML('afterend',`<button class="nbitem" id="pwish" style="display:flex;justify-content:space-between;margin:-4px 0 14px"><span>Wishlist · ${wishBooks().length} book${wishBooks().length===1?'':'s'} to buy</span><span>›</span></button>`+badgesHTML());
   $('#pwish').onclick=()=>{wishSrc='wish';page={type:'wish',prev:null};render()};
-  if(!inDesktopApp){$('#pwish').insertAdjacentHTML('afterend',`<button class="nbitem" id="papp" style="display:flex;justify-content:space-between;margin:-4px 0 14px"><span>${userOS()==='phone'?'Get the app on your computer':'Get the desktop app'}</span><span>›</span></button>`);$('#papp').onclick=appModal}
+  if(!inDesktopApp){$('#pwish').insertAdjacentHTML('afterend',`<button class="nbitem" id="papp" style="display:flex;justify-content:space-between;margin:-4px 0 14px"><span>Get the Book Shelf app</span><span>›</span></button>`);$('#papp').onclick=appModal}
   $('#view').querySelectorAll('[data-bdg]').forEach(x=>x.onclick=()=>badgeModal(x.dataset.bdg));
   const bg=$('#view .bgrid');if(bg)bg.insertAdjacentHTML('afterend',buddyHatsHTML());
   $('#view').querySelectorAll('[data-hat]').forEach(x=>x.onclick=()=>{const id=x.dataset.hat;
@@ -3487,24 +3487,26 @@ function buddyHatsHTML(){
 
 /* ---------- desktop app downloads (GitHub Release of the desktop/ app) ---------- */
 const DL_BASE='https://github.com/kavyasri4406/Book-Shelf/releases/latest/download/';
-const APP_DL=[['win','Windows','Book-Shelf-Setup.exe','Installer for Windows 10 and 11'],['win','Windows, no install','Book-Shelf-Portable.exe','Just download and run'],
+const APP_DL=[['android','Android phone','Book-Shelf-Android.apk','Open it on your phone to install'],['win','Windows','Book-Shelf-Setup.exe','Installer for Windows 10 and 11'],['win','Windows, no install','Book-Shelf-Portable.exe','Just download and run'],
   ['mac','Mac with Apple chip','Book-Shelf-Mac-arm64.dmg','M1, M2, M3, M4 and newer'],['mac','Mac with Intel chip','Book-Shelf-Mac-x64.dmg','Older Macs'],
   ['linux','Linux','Book-Shelf-Linux.AppImage','Works on any Linux'],['linux','Linux .deb','book-shelf_amd64.deb','Ubuntu, Debian, Mint, Zorin']];
 const inDesktopApp=/Electron/i.test(navigator.userAgent);
-function userOS(){const u=navigator.userAgent;if(/Android|iPhone|iPad|iPod/i.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1))return 'phone';
+function userOS(){const u=navigator.userAgent;if(/Android/i.test(u))return 'android';if(/iPhone|iPad|iPod/i.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1))return 'ios';
   if(/Windows/i.test(u))return 'win';if(/Mac/i.test(u))return 'mac';if(/Linux|CrOS/i.test(u))return 'linux';return ''}
 function appModal(){
   const os=userOS(),row=([o,n,f,note],big)=>`<a class="dlrow${big?' big':''}" href="${DL_BASE}${f}" target="_blank" rel="noopener" data-dl="${f}"><span class="dli">${DL_ICON[o]}</span><span><b>${esc(n)}</b><i>${esc(note)} · ${esc(f)}</i></span><em>↓</em></a>`;
-  const mine=os==='mac'?APP_DL[2]:APP_DL.find(d=>d[0]===os),rest=APP_DL.filter(d=>d!==mine);
-  const tips=`<div class="muted" style="font-size:12px;margin-top:12px;line-height:1.5"><b>First open:</b> Windows may say “Windows protected your PC”: click <b>More info</b> → <b>Run anyway</b>. On a Mac, right-click Book Shelf in Applications → <b>Open</b>. The app opens your shelf in its own window and stays signed in, with the same account as your phone.</div>`;
-  openModal(`<h2>Get the desktop app</h2>
-    ${os==='phone'?`<div class="muted" style="font-size:13px;margin-bottom:12px">On your phone you don’t need a download: open the browser menu and tap <b>Add to Home screen</b> (on iPhone: Share → <b>Add to Home Screen</b>). For your computer, get one of these:</div>`:''}
-    ${mine?`<div class="sec">For this computer</div>${row(mine,true)}<div class="sec" style="margin-top:14px">Other computers</div>`:''}
-    ${(mine?rest:APP_DL).map(d=>row(d)).join('')}${tips}
+  const mine=os==='mac'?APP_DL[3]:APP_DL.find(d=>d[0]===os),rest=APP_DL.filter(d=>d!==mine);
+  const ios=`<div class="dlrow${os==='ios'?' big':''}" style="cursor:default"><span class="dli">${DL_ICON.ios}</span><span><b>iPhone and iPad</b><i>In Safari, tap Share <b>⎋</b> → <b>Add to Home Screen</b>. Book Shelf gets its own icon and opens full screen.</i></span></div>`;
+  const tips=`<div class="muted" style="font-size:12px;margin-top:12px;line-height:1.5"><b>Android:</b> after downloading, open the file and allow installing from your browser when asked. <b>First open on a computer:</b> Windows may say “Windows protected your PC”: click <b>More info</b> → <b>Run anyway</b>. On a Mac, right-click Book Shelf in Applications → <b>Open</b>. The app opens your shelf in its own window and stays signed in, with the same account as your phone.</div>`;
+  openModal(`<h2>Get the Book Shelf app</h2>
+    <div class="muted" style="font-size:13px;margin-bottom:12px">The website keeps working as always. The apps open the same Book Shelf, with the same account and books, in their own window.</div>
+    ${os==='ios'?`<div class="sec">For this iPhone</div>${ios}<div class="sec" style="margin-top:14px">Other devices</div>`:mine?`<div class="sec">For this ${os==='android'?'phone':'computer'}</div>${row(mine,true)}<div class="sec" style="margin-top:14px">Other devices</div>`:''}
+    ${(mine?rest:APP_DL).map(d=>row(d)).join('')}${os==='ios'?'':ios}${tips}
     <button class="btn" id="dlc" style="margin-top:14px">Close</button>`,()=>{$('#dlc').onclick=closeModal;
     $('#modal').querySelectorAll('[data-dl]').forEach(a=>a.addEventListener('click',()=>toast('Downloading '+a.dataset.dl)))});
 }
-const DL_ICON={win:'<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3 5.5l7.5-1v7H3zM11.5 4.4L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.4z"/></svg>',
+const DL_ICON={android:'<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M17.6 9.5l1.7-3a.4.4 0 0 0-.7-.4l-1.7 3a10.5 10.5 0 0 0-9.8 0l-1.7-3a.4.4 0 1 0-.7.4l1.7 3A9.6 9.6 0 0 0 1.5 17h21a9.6 9.6 0 0 0-4.9-7.5zM7 14.2a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>',
+  ios:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18.5h2"/></svg>',win:'<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3 5.5l7.5-1v7H3zM11.5 4.4L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.4z"/></svg>',
   mac:'<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.3.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.8-1-2.8-4.3zM14 5.3c.7-.9 1.2-2 1-3.3-1 .1-2.2.7-2.9 1.6-.7.8-1.2 2-1.1 3.2 1.1.1 2.3-.6 3-1.5z"/></svg>',
   linux:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 9l3 2-3 2M12 13h4M8 21h8"/></svg>'};
 

@@ -1,0 +1,50 @@
+// Book Shelf for Android: opens https://book-shelf-ll90.onrender.com full screen in Chrome's app mode
+// (a Trusted Web Activity), so the camera, photo uploads, notifications and downloads all work.
+plugins { id 'com.android.application' }
+
+def ksFile = System.getenv('ANDROID_KEYSTORE_FILE')
+def ksPass = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+def signed = ksFile && ksPass && file(ksFile).exists()
+
+android {
+    namespace 'com.bookshelf.app'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.bookshelf.app'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+        manifestPlaceholders = [
+            hostName: 'book-shelf-ll90.onrender.com',
+            defaultUrl: 'https://book-shelf-ll90.onrender.com/',
+            launcherName: 'Book Shelf'
+        ]
+    }
+    signingConfigs {
+        if (signed) {
+            release {
+                storeFile file(ksFile)
+                storePassword ksPass
+                keyAlias 'bookshelf'
+                keyPassword ksPass
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            // without the real key (no GitHub secret yet) it is signed with a throwaway debug key:
+            // it still installs, but shows a small address bar at the top
+            signingConfig signed ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}

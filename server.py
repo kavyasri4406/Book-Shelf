@@ -272,6 +272,14 @@ class Handler(SimpleHTTPRequestHandler):
         path = self.path.split('?')[0]
         if path.startswith('/api/'):
             return self.api('GET', path[5:])
+        # lets the Android app open the site full screen (Digital Asset Links)
+        if path == '/.well-known/assetlinks.json':
+            body = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assetlinks.json'), 'rb').read()
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            return self.wfile.write(body)
         # never serve the database, this script, or hidden files
         if path.startswith('/data') or path.endswith(('.py', '.yaml', '.md')) or '/.' in path or path.startswith(('/Dockerfile', '/__pycache__')):
             return self.send_error(404)

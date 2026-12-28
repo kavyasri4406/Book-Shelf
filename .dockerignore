@@ -9,3 +9,4 @@ __pycache__/
 
 # the Windows app is built separately
 desktop/
+mobile/

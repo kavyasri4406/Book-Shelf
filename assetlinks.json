@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.bookshelf.app",
+    "sha256_cert_fingerprints": ["65:C2:B1:52:7F:40:C1:B1:95:96:C1:6A:36:D1:83:98:3D:27:98:EB:87:A8:1C:A6:96:7D:C1:75:B8:BD:1B:C8"]
+  }
+}]
