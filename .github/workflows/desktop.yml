@@ -1,5 +1,6 @@
 # Builds the Book Shelf desktop installers on GitHub's own Windows, Mac and Linux machines.
-# Download them from the repo's Actions tab: open the latest "Desktop apps" run, then "Artifacts".
+# Pushing a tag like v1.0.1 also publishes them as a GitHub Release, which the website links to
+# (https://github.com/kavyasri4406/Book-Shelf/releases/latest/download/<file>).
 name: Desktop apps
 
 on:
@@ -7,6 +8,7 @@ on:
   push:
     branches: [main]
     paths: ['desktop/**', '.github/workflows/desktop.yml']
+    tags: ['v*']
 
 permissions:
   contents: read
@@ -21,7 +23,8 @@ jobs:
             name: Book-Shelf-Windows
             cmd: npx electron-builder --win nsis portable --x64 --publish never
             files: |
-              desktop/dist/*.exe
+              desktop/dist/Book-Shelf-Setup.exe
+              desktop/dist/Book-Shelf-Portable.exe
           - os: macos-latest
             name: Book-Shelf-Mac
             cmd: npx electron-builder --mac dmg --x64 --arm64 --publish never
@@ -52,3 +55,29 @@ jobs:
           path: ${{ matrix.files }}
           if-no-files-found: error
           retention-days: 90
+
+  # on a version tag, put every installer on a GitHub Release so the website's download links work
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - run: ls -la files
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Book Shelf ${{ github.ref_name }}
+          body: |
+            Book Shelf desktop app. Download the file for your computer:
+            - **Windows:** Book-Shelf-Setup.exe (installer) or Book-Shelf-Portable.exe (no install)
+            - **Mac:** Book-Shelf-Mac-arm64.dmg (Apple Silicon: M1, M2, M3, M4) or Book-Shelf-Mac-x64.dmg (Intel)
+            - **Linux:** Book-Shelf-Linux.AppImage (any Linux) or book-shelf_amd64.deb (Ubuntu, Debian, Mint, Zorin)
+
+            First open: on Windows click More info → Run anyway; on a Mac right-click the app → Open.
+          files: files/*
+          make_latest: true

@@ -308,6 +308,10 @@
   .trope.on{background:var(--accent);color:var(--accentfg)}.trope.sug{border:1px dashed var(--line);background:none;color:var(--muted)}.trope.more{background:none;border:1px solid var(--line);color:var(--muted)}
   .hatgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}.hatb{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--card2);border:2px solid transparent;border-radius:14px;padding:8px 4px;color:var(--fg)}
   .hatb img{width:34px;image-rendering:pixelated}.hatb b{font:600 10.5px/1.2 Georgia,serif;text-align:center}.hatb i{font-size:9.5px;color:var(--muted);font-style:normal;text-align:center}.hatb.on{border-color:var(--accent)}.hatb.locked img{filter:grayscale(1) brightness(.6);opacity:.6}
+  .navdl{display:none!important}
+  .dlrow{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:14px;background:var(--card2);color:var(--fg);text-decoration:none;margin-bottom:8px}
+  .dlrow b{display:block;font:600 15px Georgia,serif}.dlrow i{display:block;font-style:normal;font-size:11.5px;color:var(--muted)}.dlrow em{margin-left:auto;font-style:normal;font-size:18px;color:var(--accent)}
+  .dlrow.big{background:var(--accent);color:var(--accentfg)}.dlrow.big i,.dlrow.big em{color:var(--accentfg);opacity:.85}.dli{line-height:0;flex:none}
   .nextc{background:var(--accent);color:var(--accentfg);border-radius:20px;padding:16px;margin-bottom:12px}
   .nrow{display:flex;gap:14px;align-items:center;margin-bottom:14px}
   .nrow i{display:block;font:italic 13px Georgia,serif;opacity:.85}.nrow b{display:block;font:700 21px/1.15 Georgia,serif;margin:2px 0 4px}.nrow span{display:block;font-size:12px;opacity:.85}
@@ -416,6 +420,7 @@
     nav::before{content:'Book Shelf';font:700 22px Georgia,serif;color:var(--fg);padding:4px 12px 18px}
     nav button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;font-size:15px;padding:11px 14px;border-radius:12px}
     nav button:hover{background:var(--card2);color:var(--fg)}
+    nav .navdl{display:flex!important;margin-top:auto;font-size:13px}
     #view{padding:28px max(32px,calc((100% - 1080px)/2)) 40px}
     .grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:20px}
     #blist:has(> .blrow){display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));column-gap:24px}
@@ -543,8 +548,9 @@ function setStatus(b,st){
 /* ---------- tabs ---------- */
 const ic=d=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 function renderNav(){
-  $('#nav').innerHTML=TABS.map(([k,i,l])=>`<button class="${tab===k?'on':''}" data-t="${k}"><span class="i">${i}</span>${l}</button>`).join('');
-  $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;page=null;render()});
+  $('#nav').innerHTML=TABS.map(([k,i,l])=>`<button class="${tab===k?'on':''}" data-t="${k}"><span class="i">${i}</span>${l}</button>`).join('')+(inDesktopApp?'':`<button class="navdl" id="navdl"><span class="i">${ic('M12 3v12M7 10l5 5 5-5M4 19h16')}</span>Desktop app</button>`);
+  $('#nav').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;page=null;render()});
+  if($('#navdl'))$('#navdl').onclick=appModal;
 }
 function render(){renderNav();$('#view').dataset.v=page?page.type:tab;try{if(tab!=='library'){edit=false;$('#app').classList.remove('editing');$('#editui').innerHTML=''}$('#view').scrollTop=0;(page?vPage:({home:vHome,books:vBooks,library:vLibrary,stats:vStats,profile:vProfile})[tab])();}finally{wideCols()}}
 const wideMQ=matchMedia('(min-width:900px)');
@@ -2034,7 +2040,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;toast('Installed')})
 // the visible page height (not the keyboard-shrunk one), so the tab bar sits on the real bottom edge
 (()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
   fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
-const APP_VERSION='28 Dec 2026 · 29';   // shown in Profile, so you can tell which version a phone has
+const APP_VERSION='28 Dec 2026 · 30';   // shown in Profile, so you can tell which version a phone has
 if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
@@ -2530,6 +2536,7 @@ function vProfile(){
   $('#pth').onclick=()=>{page={type:'theme'};render()};
   $('#view .row').insertAdjacentHTML('afterend',`<button class="nbitem" id="pwish" style="display:flex;justify-content:space-between;margin:-4px 0 14px"><span>Wishlist · ${wishBooks().length} book${wishBooks().length===1?'':'s'} to buy</span><span>›</span></button>`+badgesHTML());
   $('#pwish').onclick=()=>{wishSrc='wish';page={type:'wish',prev:null};render()};
+  if(!inDesktopApp){$('#pwish').insertAdjacentHTML('afterend',`<button class="nbitem" id="papp" style="display:flex;justify-content:space-between;margin:-4px 0 14px"><span>${userOS()==='phone'?'Get the app on your computer':'Get the desktop app'}</span><span>›</span></button>`);$('#papp').onclick=appModal}
   $('#view').querySelectorAll('[data-bdg]').forEach(x=>x.onclick=()=>badgeModal(x.dataset.bdg));
   const bg=$('#view .bgrid');if(bg)bg.insertAdjacentHTML('afterend',buddyHatsHTML());
   $('#view').querySelectorAll('[data-hat]').forEach(x=>x.onclick=()=>{const id=x.dataset.hat;
@@ -3476,6 +3483,30 @@ function buddyHatsHTML(){
     ${BUDDY_HAT_UNLOCK.map(([id,badge,name])=>{const ok=hatUnlocked(id),bd=BADGES.find(x=>x[0]===badge);
       return `<button class="hatb${cur===id?' on':''}${ok?'':' locked'}" data-hat="${id}" ${ok?'':`title="Earn the ${esc(bd?bd[1]:'')} badge"`}><img src="${buddyPortrait(id)}" alt=""><b>${esc(name)}</b>${ok?'':`<i>${esc(bd?bd[1]:'')}</i>`}</button>`}).join('')}</div>`;
 }
+
+
+/* ---------- desktop app downloads (GitHub Release of the desktop/ app) ---------- */
+const DL_BASE='https://github.com/kavyasri4406/Book-Shelf/releases/latest/download/';
+const APP_DL=[['win','Windows','Book-Shelf-Setup.exe','Installer for Windows 10 and 11'],['win','Windows, no install','Book-Shelf-Portable.exe','Just download and run'],
+  ['mac','Mac with Apple chip','Book-Shelf-Mac-arm64.dmg','M1, M2, M3, M4 and newer'],['mac','Mac with Intel chip','Book-Shelf-Mac-x64.dmg','Older Macs'],
+  ['linux','Linux','Book-Shelf-Linux.AppImage','Works on any Linux'],['linux','Linux .deb','book-shelf_amd64.deb','Ubuntu, Debian, Mint, Zorin']];
+const inDesktopApp=/Electron/i.test(navigator.userAgent);
+function userOS(){const u=navigator.userAgent;if(/Android|iPhone|iPad|iPod/i.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1))return 'phone';
+  if(/Windows/i.test(u))return 'win';if(/Mac/i.test(u))return 'mac';if(/Linux|CrOS/i.test(u))return 'linux';return ''}
+function appModal(){
+  const os=userOS(),row=([o,n,f,note],big)=>`<a class="dlrow${big?' big':''}" href="${DL_BASE}${f}" target="_blank" rel="noopener" data-dl="${f}"><span class="dli">${DL_ICON[o]}</span><span><b>${esc(n)}</b><i>${esc(note)} · ${esc(f)}</i></span><em>↓</em></a>`;
+  const mine=os==='mac'?APP_DL[2]:APP_DL.find(d=>d[0]===os),rest=APP_DL.filter(d=>d!==mine);
+  const tips=`<div class="muted" style="font-size:12px;margin-top:12px;line-height:1.5"><b>First open:</b> Windows may say “Windows protected your PC”: click <b>More info</b> → <b>Run anyway</b>. On a Mac, right-click Book Shelf in Applications → <b>Open</b>. The app opens your shelf in its own window and stays signed in, with the same account as your phone.</div>`;
+  openModal(`<h2>Get the desktop app</h2>
+    ${os==='phone'?`<div class="muted" style="font-size:13px;margin-bottom:12px">On your phone you don’t need a download: open the browser menu and tap <b>Add to Home screen</b> (on iPhone: Share → <b>Add to Home Screen</b>). For your computer, get one of these:</div>`:''}
+    ${mine?`<div class="sec">For this computer</div>${row(mine,true)}<div class="sec" style="margin-top:14px">Other computers</div>`:''}
+    ${(mine?rest:APP_DL).map(d=>row(d)).join('')}${tips}
+    <button class="btn" id="dlc" style="margin-top:14px">Close</button>`,()=>{$('#dlc').onclick=closeModal;
+    $('#modal').querySelectorAll('[data-dl]').forEach(a=>a.addEventListener('click',()=>toast('Downloading '+a.dataset.dl)))});
+}
+const DL_ICON={win:'<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3 5.5l7.5-1v7H3zM11.5 4.4L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.4z"/></svg>',
+  mac:'<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.3.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.8-1-2.8-4.3zM14 5.3c.7-.9 1.2-2 1-3.3-1 .1-2.2.7-2.9 1.6-.7.8-1.2 2-1.1 3.2 1.1.1 2.3-.6 3-1.5z"/></svg>',
+  linux:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 9l3 2-3 2M12 13h4M8 21h8"/></svg>'};
 
 /* boot */
 /* ---------- account: log in, and keep the library saved on the server ---------- */

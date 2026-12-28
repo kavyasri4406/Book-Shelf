@@ -29,7 +29,7 @@
     "win": {
       "icon": "build/icon.ico",
       "signAndEditExecutable": false,
-      "artifactName": "Book-Shelf-Setup-${version}.${ext}"
+      "artifactName": "Book-Shelf-Setup.${ext}"
     },
     "nsis": {
       "oneClick": true,
@@ -39,10 +39,11 @@
       "shortcutName": "Book Shelf",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
-      "runAfterFinish": true
+      "runAfterFinish": true,
+      "artifactName": "Book-Shelf-Setup.${ext}"
     },
     "portable": {
-      "artifactName": "Book-Shelf-Portable-${version}.${ext}"
+      "artifactName": "Book-Shelf-Portable.${ext}"
     },
     "mac": {
       "icon": "build/icon.png",
@@ -50,7 +51,7 @@
       "target": [
         "dmg"
       ],
-      "artifactName": "Book-Shelf-Mac-${arch}-${version}.${ext}",
+      "artifactName": "Book-Shelf-Mac-${arch}.${ext}",
       "identity": "-",
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
@@ -60,7 +61,7 @@
     },
     "dmg": {
       "title": "Book Shelf",
-      "artifactName": "Book-Shelf-Mac-${arch}-${version}.${ext}"
+      "artifactName": "Book-Shelf-Mac-${arch}.${ext}"
     },
     "linux": {
       "icon": "build/icons",
@@ -72,7 +73,7 @@
       "maintainer": "Book Shelf",
       "synopsis": "Reading tracker",
       "executableName": "book-shelf",
-      "artifactName": "Book-Shelf-Linux-${version}.${ext}",
+      "artifactName": "Book-Shelf-Linux.${ext}",
       "desktop": {
         "entry": {
           "Name": "Book Shelf",
@@ -82,7 +83,7 @@
       "syncDesktopName": true
     },
     "deb": {
-      "artifactName": "book-shelf_${version}_amd64.${ext}"
+      "artifactName": "book-shelf_amd64.${ext}"
     }
   },
   "devDependencies": {
