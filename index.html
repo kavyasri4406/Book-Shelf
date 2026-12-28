@@ -297,6 +297,17 @@
   .hrow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--muted)}.hrow b{color:var(--fg)}
   .buddy{position:relative;margin:-8px 0 -1px}.buddy canvas{display:block;width:100%;height:96px;touch-action:none;cursor:pointer}
   .btoys{position:absolute;top:2px;right:0;display:flex;gap:6px}.btoys button{width:30px;height:30px;border-radius:50%;background:var(--card2);color:var(--muted);display:flex;align-items:center;justify-content:center}.btoys svg{width:16px;height:16px}.btoys button.on{background:var(--accent);color:var(--accentfg)}
+  .serchip{display:inline-block;margin-top:6px;font-size:12px;color:var(--muted);background:var(--card2);border-radius:999px;padding:4px 12px}
+  .brow2{display:flex;gap:8px;align-items:center;margin:8px 0}.brow2 select{flex:1;margin:0}.brow2 .fchip2{flex:none}
+  .sercard{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px}.serhead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .serhead b{display:block;font:700 16px Georgia,serif}.serhead span{font-size:12px;color:var(--muted)}.sertot{font-size:11px;color:var(--muted);text-align:right;flex:none}.sertot input{width:54px;padding:6px;margin-top:2px;text-align:center}
+  .serrow{display:flex;gap:8px;overflow-x:auto;margin:12px 0 10px;padding-bottom:4px}.serbk{position:relative;width:58px;flex:none;background:none;border:0;padding:0;opacity:.55}.serbk.done{opacity:1}
+  .serbk em{position:absolute;top:-6px;left:-4px;z-index:2;font-style:normal;font-size:11px;font-weight:700;background:var(--accent);color:var(--accentfg);border-radius:999px;min-width:20px;height:20px;line-height:20px;text-align:center}
+  .sernext{font-size:13px}.sernext .fchip2{font-size:12px;padding:4px 10px;margin-left:6px}
+  .tropes{display:flex;flex-wrap:wrap;gap:6px}.tropes.all{margin-top:8px}.trope{font-size:12px;padding:6px 11px;border-radius:999px;background:var(--card2);color:var(--fg);border:1px solid transparent}
+  .trope.on{background:var(--accent);color:var(--accentfg)}.trope.sug{border:1px dashed var(--line);background:none;color:var(--muted)}.trope.more{background:none;border:1px solid var(--line);color:var(--muted)}
+  .hatgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}.hatb{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--card2);border:2px solid transparent;border-radius:14px;padding:8px 4px;color:var(--fg)}
+  .hatb img{width:34px;image-rendering:pixelated}.hatb b{font:600 10.5px/1.2 Georgia,serif;text-align:center}.hatb i{font-size:9.5px;color:var(--muted);font-style:normal;text-align:center}.hatb.on{border-color:var(--accent)}.hatb.locked img{filter:grayscale(1) brightness(.6);opacity:.6}
   .nextc{background:var(--accent);color:var(--accentfg);border-radius:20px;padding:16px;margin-bottom:12px}
   .nrow{display:flex;gap:14px;align-items:center;margin-bottom:14px}
   .nrow i{display:block;font:italic 13px Georgia,serif;opacity:.85}.nrow b{display:block;font:700 21px/1.15 Georgia,serif;margin:2px 0 4px}.nrow span{display:block;font-size:12px;opacity:.85}
@@ -534,6 +545,7 @@ function detailsModal(b){
   openModal(`<h2>Book details</h2>
     <label>Title</label><input id="t" value="${esc(b.title)}"><label>Author</label><input id="a" value="${esc(b.author)}">
     <div class="row"><div><label>Pages</label><input id="p" type="number" value="${b.pages||''}"></div><div><label>Current page</label><input id="cp" type="number" value="${b.current}"></div></div>
+    <div class="row"><div style="flex:2"><label>Series</label><input id="sern" placeholder="Monster Trilogy" value="${esc((b.series||{}).name||'')}"></div><div><label>Book number</label><input id="serx" type="number" min="0" max="99" value="${(b.series||{}).n||''}"></div></div>
     <label>Status</label><select id="st"><option value="reading">Reading</option><option value="finished">Finished</option><option value="want">Want to read</option></select>
     <label>Your rating</label>${starsHTML(b.rating||0)}
     <label>Review</label><textarea id="rv" rows="3" placeholder="What did you think?">${esc(b.review||'')}</textarea>
@@ -545,6 +557,7 @@ function detailsModal(b){
     const rebind=()=>{$('#dcp').innerHTML=colourPicker(b);bindColourPicker($('#dcp'),b,()=>{rebind();toast('Spine colour saved')})};rebind();
     if($('#spx'))$('#spx').onclick=()=>{if(b.spineShared)b.spineHidden=true;delete b.spineImg;delete b.spineShared;save();closeModal();render();toast('Spine photo removed')};
     $('#s').onclick=()=>{b.rating=rate;b.review=$('#rv').value.trim();b.title=$('#t').value.trim()||b.title;b.author=$('#a').value.trim();b.pages=+$('#p').value||0;b.current=+$('#cp').value||0;b.cover=$('#cv').value.trim();
+      const sn=$('#sern').value.trim();if(sn)b.series={name:sn,n:Math.max(0,Math.round(+$('#serx').value||0))};else delete b.series;b.serChk=1;
       if($('#st').value!==b.status)setStatus(b,$('#st').value);save();closeModal();render()};
     $('#del').onclick=()=>{if(confirm('Delete this book and its sessions and notes?')){S.books=S.books.filter(x=>x!==b);S.sessions=S.sessions.filter(s=>s.bookId!==b.id);S.notes=S.notes.filter(n=>n.bookId!==b.id);if(S.currentId===b.id)S.currentId=null;save();closeModal();render()}};
   });
@@ -1671,6 +1684,7 @@ function vSettings(){
       <div class="sect">App</div>
       ${installHTML()}
       <button class="btn" id="bbtog">Book buddy on Home: ${S.buddy===false?'Off':'On'}</button>
+      <button class="btn" id="rmd">Daily reading reminder${S.remind&&S.remind.on?': '+esc(S.remind.time):''}</button>
       <div class="sect">Library</div>
       <div class="tile"><b>${S.books.length}</b><span>books · ${S.sessions.length} sessions · ${S.notes.length} notes</span></div>
       <button class="btn" id="ex">Export backup (JSON)</button>
@@ -1679,6 +1693,7 @@ function vSettings(){
       <button class="btn r" id="clr">Erase all data</button>
     </div>
     <p class="muted center" style="font-size:12px;margin-top:24px">Book Shelf version ${APP_VERSION}<br>Covers from Open Library & Google Books.<br>Shelf images from Poly Haven and Wikimedia Commons: <a href="assets/CREDITS.txt" target="_blank" style="color:inherit">image credits</a>.</p>`;
+  $('#rmd').onclick=reminderModal;
   $('#bbtog').onclick=()=>{S.buddy=S.buddy===false?true:false;save();$('#bbtog').textContent='Book buddy on Home: '+(S.buddy===false?'Off':'On');toast(S.buddy===false?'Book buddy hidden':'Book buddy is back on Home')};
   $('#ex').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='books-backup.json';a.click()};
   $('#im').onclick=()=>$('#f').click();
@@ -1815,11 +1830,13 @@ function spinModal(mood){
   if(mood)spinMood=mood;
   const want=S.books.filter(b=>b.status==='want'), base=want.filter(b=>!(S.upNext||[]).includes(b.id));
   if(!base.length){toast(want.length?'Every book you want to read is already queued':'Add some books to “Want to read” first');return}
-  const M=MOODS.find(x=>x[0]===spinMood)||MOODS[0],pool=base.filter(b=>{try{return M[2](b)}catch(e){return false}});
-  const chips=`<div class="fchips" style="flex-wrap:wrap;justify-content:center">${MOODS.map(([k,l])=>`<button class="fchip2${k===M[0]?' on':''}" data-mood="${k}">${esc(l)}</button>`).join('')}</div>`;
+  const trs=TROPES.map(([t])=>t).filter(t=>base.some(b=>anyTropes(b).includes(t))).slice(0,12);
+  const M=spinMood.startsWith('trope:')?[spinMood,spinMood.slice(6),b=>anyTropes(b).includes(spinMood.slice(6))]:MOODS.find(x=>x[0]===spinMood)||MOODS[0],pool=base.filter(b=>{try{return M[2](b)}catch(e){return false}});
+  const chips=`<div class="fchips" style="flex-wrap:wrap;justify-content:center">${MOODS.map(([k,l])=>`<button class="fchip2${k===M[0]?' on':''}" data-mood="${k}">${esc(l)}</button>`).join('')}</div>
+    ${trs.length?`<div class="muted center" style="font-size:12px;margin:6px 0 4px">or a trope</div><div class="fchips" style="flex-wrap:wrap;justify-content:center">${trs.map(t=>`<button class="fchip2${M[0]==='trope:'+t?' on':''}" data-mood="trope:${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''}`;
   const bindMoods=()=>$('#modal').querySelectorAll('[data-mood]').forEach(x=>x.onclick=()=>spinModal(x.dataset.mood));
   // genres come from each book's details; fetch them for books that have none, then show the wheel again
-  const missing=base.filter(b=>!(b.subjects||[]).length&&!b.meta).slice(0,15);
+  const missing=base.filter(b=>(!(b.subjects||[]).length||!b.desc)&&!b.meta).slice(0,15);
   if(M[0]!=='any'&&missing.length&&!spinModal.loading){
     spinModal.loading=true;
     openModal(`<h2 class="center serif">What should I read next?</h2>${chips}<div class="muted center" style="padding:30px 0">Looking at your books’ genres…</div>`,bindMoods);
@@ -1971,7 +1988,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;toast('Installed')})
 // the visible page height (not the keyboard-shrunk one), so the tab bar sits on the real bottom edge
 (()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
   fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
-const APP_VERSION='28 Dec 2026 · 26';   // shown in Profile, so you can tell which version a phone has
+const APP_VERSION='28 Dec 2026 · 27';   // shown in Profile, so you can tell which version a phone has
 if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
@@ -2226,6 +2243,7 @@ function vPage(){
   if(page.type==='book'){const b=book(page.id);if(!b){page=null;return render()}return vBook(b)}
   if(page.type==='theme')return vTheme();
   if(page.type==='wish')return vWish();
+  if(page.type==='series')return vSeries();
   if(page.type==='author'||page.type==='subject')return vDiscover();
   return vNotes();
 }
@@ -2287,7 +2305,7 @@ function vHome(){
     <button class="hcard hpick" id="hnext"><b>What should I read next?</b><span>Pick a mood and spin the wheel</span></button>
     ${upNextHTML()}
     <button class="hcard wrapc" id="hwrap"><i>Wrap up</i><b>${now.toLocaleString('en',{month:'long'})} <em>so far</em></b></button>`;
-  startBuddy();
+  startBuddy();scheduleReminder();
   if(b){
     $('#hcov').onclick=()=>openBookPage(b);
     $('#hgo').onclick=()=>timerModal(b);
@@ -2309,11 +2327,11 @@ function vHome(){
 }
 
 /* ---------- books ---------- */
-let booksFilter='all', booksView='carousel', booksSort='recent', booksQ='';
+let booksFilter='all', booksView='carousel', booksSort='recent', booksQ='', booksTrope='';
 const BSORT={recent:'Recent',title:'Title',author:'Author',rating:'Rating'};
 function booksList(){
   const q=booksQ.trim().toLowerCase();
-  let l=S.books.filter(b=>(booksFilter==='all'||b.status===booksFilter)&&(!q||(b.title+' '+(b.author||'')).toLowerCase().includes(q)));
+  let l=S.books.filter(b=>(booksFilter==='all'||b.status===booksFilter)&&(!q||(b.title+' '+(b.author||'')+' '+((b.series||{}).name||'')).toLowerCase().includes(q))&&(!booksTrope||anyTropes(b).includes(booksTrope)));
   if(booksSort==='recent')l=l.map((b,i)=>[b,i]).sort((x,y)=>String(y[0].added||'').localeCompare(String(x[0].added||''))||y[1]-x[1]).map(x=>x[0]);
   else if(booksSort==='title')l.sort((x,y)=>x.title.localeCompare(y.title));
   else if(booksSort==='author')l.sort((x,y)=>(lastName(x)||'~').localeCompare(lastName(y)||'~'));
@@ -2335,10 +2353,13 @@ function vBooks(){
   const v=$('#view');
   v.innerHTML=`<div class="bighead"><h1>Your books</h1><button class="rbtn" id="badd" aria-label="Add a book">+</button></div>
     <div class="fchips">${F.map(([k,l])=>`<button class="fchip2${booksFilter===k?' on':''}" data-bf="${k}">${l} · ${cnt(k)}</button>`).join('')}</div>
+    <div class="brow2"><button class="fchip2" id="bseries">Series ›</button><select id="btrope" aria-label="Filter by trope"><option value="">Any trope</option>${TROPES.map(([t])=>t).filter(t=>t===booksTrope||S.books.some(b=>anyTropes(b).includes(t))).map(t=>`<option${t===booksTrope?' selected':''}>${esc(t)}</option>`).join('')}</select></div>
     <input class="search" id="bq" placeholder="Search your books" value="${esc(booksQ)}">
     <div class="vrow"><span id="bcount"></span>${[['grid',GRID_I],['list',LIST_I],['carousel',CARO_I]].map(([k,i])=>`<button class="vbtn${booksView===k?' on':''}" data-bv="${k}" aria-label="${k} view">${ic(i)}</button>`).join('')}<button class="vbtn t" id="bsort">${BSORT[booksSort]}</button></div>
     <div id="blist"></div>`;
   $('#badd').onclick=addBook;
+  $('#bseries').onclick=()=>{page={type:'series',prev:null};render()};
+  $('#btrope').onchange=e=>{booksTrope=e.target.value;paintBooks()};
   v.querySelectorAll('[data-bf]').forEach(x=>x.onclick=()=>{booksFilter=x.dataset.bf;vBooks()});
   v.querySelectorAll('[data-bv]').forEach(x=>x.onclick=()=>{booksView=x.dataset.bv;vBooks()});
   $('#bsort').onclick=()=>{const k=Object.keys(BSORT);booksSort=k[(k.indexOf(booksSort)+1)%k.length];vBooks()};
@@ -2391,7 +2412,7 @@ function vBook(b){
   let body;
   if(sub==='review')body=`<div class="sec">Rating</div><div class="rcard">${RATE.map(([k,l,c,w])=>{const v=rval(b,k);return `<div class="rrow"><div><b>${l}</b><i data-rw="${k}">${v?w[v-1]:''}</i></div><div class="ricons" style="--rc:${c}">${[1,2,3,4,5].map(i=>`<button data-rk="${k}" data-rv="${i}" class="${i<=v?'on':''}" aria-label="${l} ${i}">${ricon(k)}</button>`).join('')}</div></div>`}).join('')}</div>
       <div class="sec">Your review</div><div class="rcard" style="padding:12px"><textarea id="rvw" rows="4" placeholder="What did you think of it?">${esc(b.review||'')}</textarea>
-      <div style="text-align:right;margin-top:8px"><button class="fchip2${b.spoilers?' on':''}" id="spo">Contains spoilers</button></div></div>${readsHTML(b)}`;
+      <div style="text-align:right;margin-top:8px"><button class="fchip2${b.spoilers?' on':''}" id="spo">Contains spoilers</button></div></div><div id="trbox">${tropesHTML(b,page.trOpen)}</div>${readsHTML(b)}`;
   else if(sub==='notebook')body=`<div class="sec">Summary</div><textarea id="nsum" rows="3" placeholder="Summary of the plot">${esc(nb.summary||'')}</textarea>
       ${cards('characters','Characters')}${cards('places','Places')}
       <div class="sec">Quotes</div>${quotes.map(n=>`<button class="nbitem q" data-q="${n.id}">${esc(n.quote||n.thought)}${n.page?`<small>p. ${esc(n.page)}</small>`:''}</button>`).join('')}<button class="nbadd" id="addq">+ Add quote</button>
@@ -2403,7 +2424,7 @@ function vBook(b){
       ${b.author?`<button class="nbitem" id="moreau" style="margin-top:12px;display:flex;justify-content:space-between"><span>More by ${esc(b.author.split(',')[0])}</span><span>›</span></button>`:''}`;
   const v=$('#view');
   v.innerHTML=`<div class="phead"><button class="back" id="pb" aria-label="Back">‹</button><span></span><button class="back" id="pm" aria-label="Edit details">⋯</button></div>
-    <div class="bp-cover">${coverHTML(b)}</div><div class="center"><div class="bname serif" style="font-size:20px">${esc(b.title)}</div>${b.author?`<button class="alink big" id="bau">${esc(b.author)}</button>`:''}${timesRead(b)>1||(b.reads||[]).length?`<div class="rtimes">${b.status==='finished'?`Read ${timesRead(b)} times`:b.status==='reading'?`Reading for the ${nth((b.reads||[]).length+1)} time`:`Read ${b.reads.length} time${b.reads.length>1?'s':''} before`}</div>`:''}</div>
+    <div class="bp-cover">${coverHTML(b)}</div><div class="center"><div class="bname serif" style="font-size:20px">${esc(b.title)}</div>${b.author?`<button class="alink big" id="bau">${esc(b.author)}</button>`:''}${b.series&&b.series.name?`<button class="serchip" id="bser">${esc(seriesLabel(b))}</button>`:''}${timesRead(b)>1||(b.reads||[]).length?`<div class="rtimes">${b.status==='finished'?`Read ${timesRead(b)} times`:b.status==='reading'?`Reading for the ${nth((b.reads||[]).length+1)} time`:`Read ${b.reads.length} time${b.reads.length>1?'s':''} before`}</div>`:''}</div>
     <div class="fchips" style="justify-content:center;margin:12px 0 6px">${[['want','To be read'],['reading','Reading'],['finished','Finished']].map(([k,l])=>`<button class="fchip2${b.status===k?' on':''}" data-st="${k}">${l}</button>`).join('')}</div>
     <div class="bp-bar"><em style="width:${pct(b)}%"></em></div><div class="prog center">${pct(b)}% · ${b.current} / ${b.pages||'?'}</div>
     <div class="bp-stats"><div><b>${bookStreak(b)}</b><span>days in a row</span></div><div><b>${mins>=60?Math.floor(mins/60)+'h '+mins%60+'m':mins+'m'}</b><span>with this book</span></div><div><b>${ss.length}</b><span>sessions</span></div></div>
@@ -2414,6 +2435,8 @@ function vBook(b){
   $('#pb').onclick=()=>{page=page.prev||null;render()};
   $('#pm').onclick=()=>detailsModal(b);
   if($('#bau'))$('#bau').onclick=()=>openAuthor(b.author.split(',')[0].trim(),b.authorKey);
+  if($('#bser'))$('#bser').onclick=()=>{page={type:'series',prev:page};render()};
+  if(!b.series&&!b.serChk)detectSeries(b).then(r=>{if(r){save();if(page&&page.type==='book'&&page.id===b.id)repaintPage()}});
   $('#bgo').onclick=()=>{if(b.status!=='reading')setStatus(b,'reading');S.currentId=b.id;save();timerModal(b)};
   $('#blog').onclick=()=>logModal(b);
   if($('#bwish'))$('#bwish').onclick=()=>{if(b.wish){wishSrc='wish';page={type:'wish',prev:page};render()}else{toggleWish(b);repaintPage()}};
@@ -2433,6 +2456,8 @@ function vBook(b){
     });
     $('#rvw').onchange=e=>{b.review=e.target.value.trim();save()};
     $('#spo').onclick=()=>{b.spoilers=!b.spoilers;save();$('#spo').classList.toggle('on',b.spoilers)};
+    const trAgain=()=>{const bx=$('#trbox');if(!bx)return;bx.innerHTML=tropesHTML(b,page.trOpen);bindTropes(bx,b,trAgain);$('#trmore').onclick=()=>{page.trOpen=!page.trOpen;trAgain()}};trAgain();
+    tropeBlurb(b).then(()=>{if(page&&page.id===b.id&&page.sub==='review')trAgain()});
   }else if(sub==='notebook'){
     $('#nsum').onchange=e=>{nb.summary=e.target.value.trim();save()};
     v.querySelectorAll('[data-nc]').forEach(x=>x.onclick=()=>{const k=x.dataset.nc,cur=(nb[k]||[]).find(c=>c.id===x.dataset.id);
@@ -2460,6 +2485,10 @@ function vProfile(){
   $('#view .row').insertAdjacentHTML('afterend',`<button class="nbitem" id="pwish" style="display:flex;justify-content:space-between;margin:-4px 0 14px"><span>Wishlist · ${wishBooks().length} book${wishBooks().length===1?'':'s'} to buy</span><span>›</span></button>`+badgesHTML());
   $('#pwish').onclick=()=>{wishSrc='wish';page={type:'wish',prev:null};render()};
   $('#view').querySelectorAll('[data-bdg]').forEach(x=>x.onclick=()=>badgeModal(x.dataset.bdg));
+  const bg=$('#view .bgrid');if(bg)bg.insertAdjacentHTML('afterend',buddyHatsHTML());
+  $('#view').querySelectorAll('[data-hat]').forEach(x=>x.onclick=()=>{const id=x.dataset.hat;
+    if(!hatUnlocked(id)){const h=BUDDY_HAT_UNLOCK.find(y=>y[0]===id),bd=BADGES.find(y=>y[0]===h[1]);toast(`Earn the ${bd[1]} badge (${bd[2].toLowerCase()}) to unlock this hat`);return}
+    S.buddyHat=id;save();render();toast(id==='season'?'Your buddy wears the hat for the season':'New hat on!')});
   $('#pav').onclick=pickAvatar;
   $('#pedit').onclick=()=>openModal(`<h2>Edit profile</h2>
     <div class="center" style="margin:6px 0 14px"><div style="display:inline-block">${avatarHTML(true)}</div>
@@ -2660,7 +2689,7 @@ function checkBadges(){
   const first=!S.badges;S.badges=S.badges||{};const fresh=[];
   st.forEach(b=>{if(b.done&&!S.badges[b.id]){S.badges[b.id]=today();if(!first)fresh.push(b)}});
   if(fresh.length){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}queuePush();
-    fresh.slice(0,2).forEach((b,i)=>setTimeout(()=>toast(`Badge earned: ${b.name}`),i*1900))}
+    fresh.slice(0,2).forEach((b,i)=>setTimeout(()=>toast(`Badge earned: ${b.name}`+(BUDDY_HAT_UNLOCK.some(h=>h[1]===b.id)?' · new hat for your buddy':'')),i*1900))}
   else if(first){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}queuePush()}
 }
 const medal=(b,big)=>`<span class="medal${b.done?' on':''}${big?' big':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${BADGE_I[b.icon]}"/></svg></span>`;
@@ -3025,7 +3054,7 @@ function buddyHTML(){
 }
 function startBuddy(){
   const cv=$('#bcv');if(!cv)return;
-  const x=cv.getContext('2d'),P=3,season=buddySeason(),C=BUDDY_C,hat=BUDDY_HATS[season.hat];
+  const x=cv.getContext('2d'),P=3,season=buddySeason(),C=BUDDY_C,hat=BUDDY_HATS[buddyHatId()];
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let W=0,H=0;const H0=96;
   const size=()=>{const dpr=Math.min(2,devicePixelRatio||1);W=Math.max(200,Math.round(cv.clientWidth));H=H0;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);x.imageSmoothingEnabled=false};
@@ -3045,7 +3074,7 @@ function startBuddy(){
   const say=s=>fx.push({k:'s',s,x:Math.min(W-70,me.x+28),y:me.y-48,t:0});
   const hearts=n=>{for(let i=0;i<n;i++)fx.push({k:'h',x:me.x+6+Math.random()*16,y:me.y-46-Math.random()*6,t:-i*.15})};
   const puff=(col,n=3)=>{for(let i=0;i<n;i++)parts.push({x:sc.x+Math.random()*20-10,y:G-6-Math.random()*10,vx:Math.random()*60-30,vy:-60-Math.random()*60,c:col,t:0})};
-  const wake=()=>{me.idle=0;if(me.mode==='sleep'){me.mode='idle';say('oh, hi!')}};
+  const wake=()=>{me.idle=0;if(me.mode==='sleep'||me.mode==='worry'){me.mode='idle';say('oh, hi!')}};
   // ---- the seasonal creations, drawn by stage (1 to 4); p = how far the current stage has grown (0 to 1) ----
   const SCENES={
     snowman(st,p){const X=sc.x,e='#b9c6d3';
@@ -3078,7 +3107,19 @@ function startBuddy(){
       if(st>=1){const r=st===1?Math.round(4+8*p):12;disc(X-5,G-r,r,C.A,C.a);disc(X+5,G-r,r,C.A,C.a)}
       if(st>=2){x.fillStyle=C.g;x.fillRect(X-1,G-30,3,7)}
       if(st>=3){const face=st>=4&&Math.floor(performance.now()/300)%4?C.Y:C.a;x.fillStyle=face;x.fillRect(X-9,G-17,5,4);x.fillRect(X+4,G-17,5,4);x.fillRect(X-7,G-8,14,3);x.fillRect(X-4,G-11,3,3);x.fillRect(X+2,G-11,3,3)}}};
-  const done=()=>{sc.stage=4;me.mode='idle';me.t=0;hearts(3);say(season.say);try{localStorage.setItem(key,today()+season.scene)}catch(e){}};
+  // what happened since the buddy last looked: a finished book, pages logged today, or a streak that needs reading today
+  let react=null;
+  try{const snap={d:today(),p:S.sessions.filter(q=>q.date===today()).reduce((a,q)=>a+(q.pages||0),0),f:allFinishes().length},prev=JSON.parse(localStorage.getItem('bb-seen')||'null');
+    if(prev&&snap.f>prev.f){const lf=allFinishes().filter(q=>q.date).sort((a,c)=>c.date.localeCompare(a.date))[0];react={k:'finish',title:lf?lf.b.title:''}}
+    else if(prev&&prev.d===snap.d&&snap.p>prev.p)react={k:'pages',n:snap.p-prev.p};
+    else if(!readToday()&&(reminderDue()||(streak()>0&&new Date().getHours()>=18))&&Date.now()-(+localStorage.getItem('bb-worry')||0)>36e5){react={k:'worry'};localStorage.setItem('bb-worry',Date.now())}
+    localStorage.setItem('bb-seen',JSON.stringify(snap))}catch(e){}
+  const playReact=()=>{const r=react;react=null;if(!r)return;me.t=0;me.idle=0;
+    if(r.k==='finish'){me.mode='dance';say(r.title?`You finished ${r.title.length>18?r.title.slice(0,17)+'…':r.title}!`:'You finished a book!');hearts(4)}
+    else if(r.k==='pages'){if(me.y>=G-1)me.vy=-320;say(`+${r.n} page${r.n===1?'':'s'}! yay`);hearts(3)}
+    else{me.mode='worry';say(streak()?`keep your ${streak()}-day streak?`:'time to read?')}};
+  const done=()=>{sc.stage=4;me.mode='idle';me.t=0;hearts(3);say(season.say);try{localStorage.setItem(key,today()+season.scene)}catch(e){}if(react)setTimeout(playReact,1800)};
+  if(me.mode==='idle')setTimeout(playReact,500);
   function tick(now){
     if(!cv.isConnected)return;
     const dt=Math.min(.05,(now-last)/1000);last=now;me.t+=dt;me.idle+=dt;
@@ -3093,6 +3134,9 @@ function startBuddy(){
     else if(me.mode==='dive'){me.x+=60*dt;if(me.y>=G-.5&&me.t>.2){for(let i=0;i<14;i++)parts.push({x:sc.x+Math.random()*20-10,y:G-8,vx:Math.random()*160-80,vy:-120-Math.random()*120,c:C[['A','Y','R'][i%3]],t:0,leaf:1});me.x=spot;done()}}
     else if(me.mode==='read'){if(me.t>3.2){me.mode='idle';me.t=0;books.shift();hearts(2);syncToysRef()}}
     else if(me.mode==='sleep'){if(Math.random()<dt*.8)fx.push({k:'s',s:'z',x:me.x+24,y:me.y-40,t:0})}
+    else if(me.mode==='dance'){if(onG&&(me.step+=dt)>.3){me.step=0;me.vy=-190;me.dir*=-1;for(let i=0;i<5;i++)parts.push({x:me.x+15,y:me.y-40,vx:Math.random()*160-80,vy:-140-Math.random()*80,c:C[['Y','P','b','R','g'][i]],t:0})}
+      if(me.t>3.4){me.mode='idle';me.t=0;me.step=0;hearts(3)}}
+    else if(me.mode==='worry'){me.blink=.2;if(me.t>4.5){me.mode='idle';me.t=0}}
     else if(onG){
       const target=books.find(b=>b.y>=G-1);
       if(target){const dx=target.x-me.x-15;me.dir=Math.sign(dx)||1;if(Math.abs(dx)<5){me.mode='read';me.t=0}else{me.x+=me.dir*75*dt;me.step+=dt*9}}
@@ -3155,6 +3199,197 @@ function startBuddy(){
     else if(k==='book'){if(books.length)stopBooks();else books.push({x:20+Math.random()*Math.max(20,sc.x-90),y:0,vy:0})}
     else{hearts(5);if(me.y>=G-1)me.vy=-150;say('purr')}
     syncToys()});
+}
+
+
+/* ---------- series: found in the book's title or its Open Library editions, or set by hand ---------- */
+// "Monster Trilogy, #2", "Cat and Mouse, 1", "Villain #1", "Legacy of Gods ; 3", "Série Twisted -- tome 1"
+function parseSeries(str){
+  let t=String(str||'').replace(/\s+/g,' ').trim();if(!t)return null;
+  t=t.replace(/^(série|serie|reihe|saga)\s+/i,'');
+  let m=t.match(/^(.+?)\s*(?:,|;|#|--|:|\(|\bbook\b|\bvol(?:ume)?\.?\b|\btome\b|\bno\.?\b|\bpart\b)\s*(?:#|book|vol\.?|tome|no\.?)?\s*(\d{1,2})\)?\s*$/i);
+  if(m){const name=m[1].replace(/[\s,;:#(-]+$/,'').trim();if(name.length>1&&name.length<60)return {name,n:+m[2]}}
+  if(t.length>1&&t.length<50&&!/\d{3,}|series$|romance$|fiction$|collection|edition/i.test(t))return {name:t,n:0};
+  return null;
+}
+function seriesFromTitle(title){const m=String(title||'').match(/\(([^()]*?(?:#|book|vol\.?)\s*\d{1,2})\)\s*$/i);return m?parseSeries(m[1]):null}
+async function detectSeries(b){
+  if(b.series||b.serChk)return b.series||null;
+  b.serChk=1;
+  const fromTitle=seriesFromTitle(b.title);if(fromTitle){b.series=fromTitle;return fromTitle}
+  try{
+    let work=b.work;
+    if(!work){const u=new URLSearchParams({title:b.title,fields:'key',limit:1});if(b.author)u.set('author',b.author.split(',')[0].trim());
+      work=(((await (await fetch('https://openlibrary.org/search.json?'+u)).json()).docs||[])[0]||{}).key;if(work&&!b.work)b.work=work}
+    if(!work)return null;
+    const e=(await (await fetch(`https://openlibrary.org${work}/editions.json?limit=50`)).json()).entries||[];
+    // only editions in the book's language, and skip publishers' lines like "Penguin Classics" or "Ballantine Books -- 41"
+    const lang=(b.lang||[]).includes('eng')||!(b.lang||[]).length?'eng':b.lang[0];
+    const mine=e.filter(ed=>!ed.languages||ed.languages.some(l=>l.key==='/languages/'+lang)),votes={};
+    mine.forEach(ed=>(ed.series||[]).forEach(s=>{if(/\s--\s*\d{2,}|\[\d+\]|\b(no\.?|svazek)\s*\d{3,}/i.test(s))return;const p=parseSeries(s);if(!p||p.n>30||SERIES_NOT.test(p.name))return;
+      const k=p.name.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();votes[k]=votes[k]||{p,c:0,num:{}};votes[k].c++;if(p.n)votes[k].num[p.n]=(votes[k].num[p.n]||0)+1}));
+    const best=Object.values(votes).sort((a,c)=>c.c-a.c)[0];
+    // one stray edition out of many is usually a cataloguing slip
+    if(!best||(best.c<2&&best.c/Math.max(1,e.length)<.05))return null;
+    const n=+(Object.entries(best.num).sort((a,c)=>c[1]-a[1])[0]||[0])[0];
+    b.series={name:best.p.name,n};return b.series;
+  }catch(e){b.serChk=0;return null}
+}
+const SERIES_NOT=/classic|librar|collect|edition|works\b|reads\b|\bbooks?\b|pocket|signet|bantam|ballantine|penguin|vintage|folio|modern|popular|harcourt|rinehart|readers?\b|press\b|world'?s|essentials|bestseller|literatur|bolsillo|science fiction|fantasy|romance|thriller|fiction|novel/i;
+const seriesKey=b=>b.series&&b.series.name?b.series.name.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim():'';
+function seriesGroups(){
+  const g={};
+  S.books.forEach(b=>{const k=seriesKey(b);if(!k)return;(g[k]=g[k]||{key:k,name:b.series.name,books:[]}).books.push(b)});
+  return Object.values(g).map(s=>{s.books.sort((a,c)=>(a.series.n||99)-(c.series.n||99)||a.title.localeCompare(c.title));
+    s.total=(S.seriesTotal||{})[s.key]||0;s.author=(s.books[0].author||'').split(',')[0];
+    s.read=s.books.filter(b=>b.status==='finished'||(b.reads||[]).length).length;
+    const nums=s.books.map(b=>b.series.n).filter(Boolean),maxN=Math.max(0,...nums);
+    // what to read next: the first unread book in order, or the next number you do not have yet
+    s.next=s.books.find(b=>b.status!=='finished'&&!(b.reads||[]).length)||null;
+    if(!s.next){const want=maxN+1;s.missing=(!s.total||want<=s.total)&&maxN?want:0}
+    return s}).sort((a,c)=>a.name.localeCompare(c.name));
+}
+const seriesLabel=b=>b.series&&b.series.name?`${b.series.name}${b.series.n?` · Book ${b.series.n}${(S.seriesTotal||{})[seriesKey(b)]?' of '+S.seriesTotal[seriesKey(b)]:''}`:''}`:'';
+let seriesRun=0;
+function vSeries(){
+  const gs=seriesGroups(),v=$('#view'),unchecked=S.books.filter(b=>!b.series&&!b.serChk);
+  v.innerHTML=`<div class="phead"><button class="back" id="pb" aria-label="Back">‹</button><h1 class="title">Series</h1><span></span></div>
+    <div class="muted" id="serst" style="font-size:12px;margin-bottom:10px">${unchecked.length?`Looking for series in your books… 0 of ${Math.min(30,unchecked.length)}`:`${gs.length} series in your books. Set one by hand from a book’s ⋯ menu.`}</div>
+    ${gs.length?gs.map(s=>`<div class="sercard">
+      <div class="serhead"><div><b>${esc(s.name)}</b><span>${esc(s.author)}${s.author?' · ':''}${s.read} of ${s.total||s.books.length+(s.missing?'+':'')} read</span></div>
+        <label class="sertot">Books in series <input type="number" min="0" max="99" inputmode="numeric" data-stot="${esc(s.key)}" value="${s.total||''}" placeholder="?"></label></div>
+      <div class="serrow">${s.books.map(b=>`<button class="serbk${b.status==='finished'||(b.reads||[]).length?' done':''}" data-open="${b.id}"><em>${b.series.n||'·'}</em>${coverHTML(b)}</button>`).join('')}</div>
+      <div class="sernext">${s.next?`Next: <b>${s.next.series.n?'Book '+s.next.series.n+' · ':''}${esc(s.next.title)}</b>${s.next.status==='reading'?' (reading now)':''}`:
+        s.missing?`Next: <b>Book ${s.missing}</b>, not in your library yet <button class="fchip2" data-find="${esc(s.name)}|${s.missing}|${esc(s.author)}">Find it</button>`:
+        s.total&&s.read>=s.total?'<b>Series complete</b>':`You’ve read every book you have.`}</div></div>`).join(''):
+      `<div class="empty"><p>No series found yet. Open a book, tap ⋯ and set its series and number.</p></div>`}`;
+  $('#pb').onclick=()=>{page=page.prev||null;render()};
+  v.querySelectorAll('[data-open]').forEach(x=>x.onclick=()=>openBookPage(book(x.dataset.open)));
+  v.querySelectorAll('[data-stot]').forEach(x=>x.onchange=()=>{S.seriesTotal=S.seriesTotal||{};const n=Math.round(+x.value);if(n>0)S.seriesTotal[x.dataset.stot]=n;else delete S.seriesTotal[x.dataset.stot];save();vSeries()});
+  v.querySelectorAll('[data-find]').forEach(x=>x.onclick=()=>{const [name,n,au]=x.dataset.find.split('|');addBook();const q=$('#q');if(q){q.value=`${name} ${n} ${au}`.trim();$('#go').click()}});
+  if(unchecked.length){
+    const my=++seriesRun,todo=unchecked.slice(0,30);let next=0,done=0,found=0;
+    const worker=async()=>{while(next<todo.length){const b=todo[next++];if(my!==seriesRun)return;if(await detectSeries(b))found++;done++;
+      const el=$('#serst');if(el)el.textContent=`Looking for series in your books… ${done} of ${todo.length}`}};
+    Promise.all([0,1,2,3].map(worker)).then(()=>{if(my!==seriesRun)return;save();if(page&&page.type==='series'){vSeries();const el=$('#serst');if(el)el.textContent=found?`Found ${found} book${found===1?'':'s'} in a series.`:'No new series found. You can set one from a book’s ⋯ menu.'}});
+  }
+}
+
+/* ---------- tropes: tag your books, filter by them, and pick your next read by trope ---------- */
+const TROPES=[['Enemies to lovers',/enem(y|ies)[ -]to[ -]lovers|rivals? to lovers|hate[sd]? each other|arch-?nemesis/],['Friends to lovers',/friends[ -]to[ -]lovers|best friends? (who|falls?)/],
+  ['Fake dating',/fake (dating|relationship|boyfriend|girlfriend|fianc)|pretend(ing)? to (date|be (his|her) )/],['Forced proximity',/forced proximity|stuck together|snowed in|share a (room|cabin|bed)|road trip/],
+  ['Grumpy x sunshine',/grumpy|sunshine/],['Morally grey',/morally gr[ae]y|anti-?hero|villain/],['Second chance',/second chance|ex-(boy|girl)friend|years later|reunite/],
+  ['Slow burn',/slow[ -]burn/],['Forbidden love',/forbidden|off-limits|taboo/],['Age gap',/age[ -]gap|older (man|woman)|years older/],['Mafia',/mafia|mob boss|bratva|cartel|underworld/],
+  ['Stalker',/stalk(er|ing|s)/],['Bully romance',/bully|tormentor/],['Possessive hero',/possessive|obsess(ed|ion|ive)|mine\b/],['Found family',/found family|misfits?|band of/],
+  ['Chosen one',/chosen one|prophecy|destined/],['Arranged marriage',/arranged marriage|marriage of convenience|contract marriage|forced (to )?marr/],['Billionaire',/billionaire|ceo\b|tycoon/],
+  ['Sports romance',/hockey|football|soccer|quarterback|athlete|sports romance/],['Office romance',/office romance|boss|workplace|coworker/],['Small town',/small[ -]town/],
+  ['Love triangle',/love triangle|torn between/],['Dark academia',/dark academia|elite (school|academy|university)|secret society/],['Revenge',/revenge|vengeance/],
+  ['Captive',/kidnap|captive|abduct|held prisoner/],['Hidden identity',/hidden identity|secret identity|disguise|masked/],['Touch her and die',/touch her and die|who did this to you/],
+  ['Single parent',/single (mom|dad|father|mother|parent)|widow(er)?/],['Brother’s best friend',/brother'?s best friend/],['Enemies with benefits',/enemies with benefits/]];
+const tropesOf=b=>b.tropes||[];
+// suggestions read from the book's description and subjects; you confirm them by tapping
+function suggestedTropes(b){
+  const txt=((b.desc||'')+' '+(b.gdesc||'')+' '+(b.subjects||[]).join(' ')).toLowerCase();if(!txt.trim())return [];
+  return TROPES.filter(([n,re])=>re.test(txt)&&!tropesOf(b).includes(n)&&!(b.tropeNo||[]).includes(n)).map(([n])=>n).slice(0,5);
+}
+// a blurb to read tropes from: Open Library's description, else Google Books'
+async function tropeBlurb(b){
+  if(b.desc||b.gdesc||b.gdChk)return;b.gdChk=1;
+  try{await loadMeta(b)}catch(e){}
+  if(b.desc)return;
+  const last=normT((b.author||'').split(',')[0]).split(' ').pop()||'';
+  const ok=(await gRaw(`intitle:"${b.title}"${last?' inauthor:'+last:''}`,'US')).filter(i=>normT((i.volumeInfo||{}).title)===normT(b.title)&&(i.volumeInfo||{}).description);
+  const it=ok.find(i=>i.volumeInfo.language==='en')||ok[0];
+  if(it){b.gdesc=String(it.volumeInfo.description).replace(/<[^>]+>/g,' ').slice(0,1500);save()}
+}
+const anyTropes=b=>tropesOf(b).concat(suggestedTropes(b));
+function tropesHTML(b,open){
+  const mine=tropesOf(b),sug=suggestedTropes(b);
+  return `<div class="sec">Tropes</div><div class="tropes">${mine.map(t=>`<button class="trope on" data-tr="${esc(t)}">${esc(t)} ✕</button>`).join('')}
+    ${sug.map(t=>`<button class="trope sug" data-tr="${esc(t)}" title="Suggested from the description">+ ${esc(t)}?</button>`).join('')}
+    <button class="trope more" id="trmore">${open?'Done':'+ Add tropes'}</button></div>
+    ${open?`<div class="tropes all">${TROPES.map(([t])=>t).filter(t=>!mine.includes(t)).map(t=>`<button class="trope" data-tr="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''}`;
+}
+function bindTropes(root,b,again){
+  root.querySelectorAll('[data-tr]').forEach(x=>x.onclick=()=>{const t=x.dataset.tr,mine=tropesOf(b);
+    if(mine.includes(t)){b.tropes=mine.filter(y=>y!==t);if(!b.tropes.length)delete b.tropes;b.tropeNo=(b.tropeNo||[]).concat(t)}
+    else{b.tropes=mine.concat(t);if(b.tropeNo)b.tropeNo=b.tropeNo.filter(y=>y!==t)}
+    save();again()});
+}
+
+/* ---------- daily reading reminder: a calendar alarm (works with the app closed) and a nudge inside the app ---------- */
+function reminderICS(time){
+  const [h,m]=time.split(':').map(Number),d=new Date(),p=n=>String(n).padStart(2,'0');
+  const start=`${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}T${p(h)}${p(m)}00`;   // local time, every day
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Book Shelf//Reading reminder//EN','BEGIN:VEVENT',`UID:bookshelf-reading-${Date.now()}@bookshelf`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').slice(0,15)}Z`,`DTSTART:${start}`,'DURATION:PT20M','RRULE:FREQ=DAILY',
+    'SUMMARY:Time to read','DESCRIPTION:Read for 20 minutes and keep your Book Shelf streak going.','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Time to read','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+}
+const readToday=()=>S.sessions.some(s=>s.date===today());
+let remindT=null;
+// while the app is open (or in the background), show a notification at the reminder time if you have not read yet
+function scheduleReminder(){
+  clearTimeout(remindT);const r=S.remind;if(!r||!r.on||!r.time)return;
+  const [h,m]=r.time.split(':').map(Number),at=new Date();at.setHours(h,m,0,0);const wait=at-Date.now();
+  if(wait<0||wait>864e5)return;
+  remindT=setTimeout(()=>{if(readToday()||!S.remind||!S.remind.on)return;
+    const body=streak()?`Keep your ${streak()}-day streak going: read a little today.`:'Read for 20 minutes today.';
+    if('Notification' in window&&Notification.permission==='granted'){
+      (navigator.serviceWorker&&navigator.serviceWorker.ready?navigator.serviceWorker.ready.then(reg=>reg.showNotification('Time to read',{body,icon:'assets/icons/icon-192.png',tag:'read-reminder'})):Promise.reject())
+        .catch(()=>{try{new Notification('Time to read',{body})}catch(e){}})}
+    toast('Time to read: '+body);if(tab==='home'&&!page)render()},wait);
+}
+const reminderDue=()=>{const r=S.remind;if(!r||!r.on||!r.time||readToday())return false;const [h,m]=r.time.split(':').map(Number),now=new Date();return now.getHours()*60+now.getMinutes()>=h*60+m};
+function reminderModal(){
+  const r=S.remind||{on:false,time:'21:00'};
+  openModal(`<h2>Daily reading reminder</h2>
+    <label>Remind me at</label><input type="time" id="rmt" value="${esc(r.time||'21:00')}">
+    <div class="muted" style="font-size:12px;margin:10px 0">Your phone’s calendar can remind you every day, even when Book Shelf is closed. The app also nudges you when it’s open and you haven’t read yet.</div>
+    <button class="btn y" id="rmcal">Add to my phone’s calendar</button>
+    <button class="btn" id="rmapp" style="margin-top:8px">${r.on?'Turn off the in-app reminder':'Turn on the in-app reminder'}</button>
+    <button class="btn" id="rmc" style="margin-top:8px">Close</button>`,()=>{
+    const time=()=>$('#rmt').value||'21:00';
+    $('#rmt').onchange=()=>{S.remind={...(S.remind||{}),time:time()};save();scheduleReminder()};
+    $('#rmcal').onclick=()=>{S.remind={...(S.remind||{on:false}),time:time()};save();
+      const blob=new Blob([reminderICS(time())],{type:'text/calendar'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='reading-reminder.ics';document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Open the downloaded file to add the daily reminder to your calendar')};
+    $('#rmapp').onclick=async()=>{const on=!(S.remind&&S.remind.on);
+      if(on&&'Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission()}catch(e){}}
+      S.remind={time:time(),on};save();scheduleReminder();closeModal();render();
+      toast(on?`In-app reminder on for ${time()}`+('Notification' in window&&Notification.permission==='granted'?'':'. Notifications are blocked, so it shows inside the app.'):'In-app reminder off')};
+    $('#rmc').onclick=closeModal;
+  });
+}
+
+/* ---------- buddy hats you unlock with badges ---------- */
+const BUDDY_HAT_UNLOCK=[['bow','first','Ribbon'],['grad','books10','Graduation cap'],['tophat','books25','Top hat'],['crown','books50','Crown'],
+  ['flame','streak7','Flame'],['wizard','explorer','Wizard hat'],['detective','critic','Detective hat'],['headphones','again','Headphones'],['horns','dark','Devil horns'],['tiara','goal','Star tiara']];
+Object.assign(BUDDY_HATS,{
+  bow:['..........','..........','...PP.PP..','....PPP...'],
+  grad:['..........','nnnnnnnnnn','..nnnnnn.Y','..nnnnnn.Y'],
+  tophat:['..nnnnnn..','..nnnnnn..','..RRRRRR..','nnnnnnnnnn'],
+  crown:['..........','.G..G..G..','.GGGRGGG..','.GGGGGGG..'],
+  flame:['....Y.....','...YAY....','..YAAAY...','..ARRRA...'],
+  wizard:['.....V....','....VV....','...VYVV...','.VVVVVVVV.'],
+  detective:['..........','...aaaa...','..aSaaSa..','aaaaaaaaaa'],
+  headphones:['..bbbbbb..','.b......b.','.b......b.','BBB....BBB'],
+  horns:['..........','.R......R.','.RR....RR.','..R....R..'],
+  tiara:['....Y.....','...YYY....','..GGGGGG..','..........']});
+BUDDY_C.G='#e8b923';
+const hatUnlocked=id=>id==='season'||!!(S.badges||{})[(BUDDY_HAT_UNLOCK.find(h=>h[0]===id)||[])[1]];
+const buddyHatId=()=>S.buddyHat&&S.buddyHat!=='season'&&hatUnlocked(S.buddyHat)?S.buddyHat:buddySeason().hat;
+function buddyPortrait(hatId){
+  const c=document.createElement('canvas'),P=4,r=BUDDY_HATS[hatId].concat(BUDDY_BODY);c.width=10*P;c.height=(r.length+1)*P;const x=c.getContext('2d');
+  r.forEach((row,j)=>[...row].forEach((ch,i)=>{if(ch!=='.'){x.fillStyle=BUDDY_C[ch];x.fillRect(i*P,j*P,P,P)}}));
+  x.fillStyle=BUDDY_C.f;x.fillRect(2*P,r.length*P,P,P);x.fillRect(6*P,r.length*P,P,P);return c.toDataURL();
+}
+function buddyHatsHTML(){
+  if(S.buddy===false)return '';
+  const cur=S.buddyHat&&hatUnlocked(S.buddyHat)?S.buddyHat:'season',n=BUDDY_HAT_UNLOCK.filter(h=>hatUnlocked(h[0])).length;
+  return `<div class="sec">Buddy’s hat · ${n} of ${BUDDY_HAT_UNLOCK.length} unlocked</div><div class="hatgrid">
+    <button class="hatb${cur==='season'?' on':''}" data-hat="season"><img src="${buddyPortrait(buddySeason().hat)}" alt=""><b>Seasonal</b></button>
+    ${BUDDY_HAT_UNLOCK.map(([id,badge,name])=>{const ok=hatUnlocked(id),bd=BADGES.find(x=>x[0]===badge);
+      return `<button class="hatb${cur===id?' on':''}${ok?'':' locked'}" data-hat="${id}" ${ok?'':`title="Earn the ${esc(bd?bd[1]:'')} badge"`}><img src="${buddyPortrait(id)}" alt=""><b>${esc(name)}</b>${ok?'':`<i>${esc(bd?bd[1]:'')}</i>`}</button>`}).join('')}</div>`;
 }
 
 /* boot */
