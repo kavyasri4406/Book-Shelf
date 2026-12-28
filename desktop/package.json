@@ -1,0 +1,95 @@
+{
+  "name": "book-shelf",
+  "productName": "Book Shelf",
+  "version": "1.0.0",
+  "description": "Book Shelf reading tracker",
+  "author": "Book Shelf",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable --x64 --linux AppImage deb --x64 --publish never",
+    "dist:mac": "electron-builder --mac dmg --x64 --arm64 --publish never"
+  },
+  "build": {
+    "appId": "com.bookshelf.app",
+    "productName": "Book Shelf",
+    "copyright": "Book Shelf",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "loading.html",
+      "build/icon.png",
+      "package.json"
+    ],
+    "afterPack": "./afterPack.js",
+    "win": {
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false,
+      "artifactName": "Book-Shelf-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Book Shelf",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "runAfterFinish": true
+    },
+    "portable": {
+      "artifactName": "Book-Shelf-Portable-${version}.${ext}"
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.books",
+      "target": [
+        "dmg"
+      ],
+      "artifactName": "Book-Shelf-Mac-${arch}-${version}.${ext}",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "extendInfo": {
+        "NSCameraUsageDescription": "Book Shelf uses the camera to scan book barcodes."
+      }
+    },
+    "dmg": {
+      "title": "Book Shelf",
+      "artifactName": "Book-Shelf-Mac-${arch}-${version}.${ext}"
+    },
+    "linux": {
+      "icon": "build/icons",
+      "category": "Office",
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "maintainer": "Book Shelf",
+      "synopsis": "Reading tracker",
+      "executableName": "book-shelf",
+      "artifactName": "Book-Shelf-Linux-${version}.${ext}",
+      "desktop": {
+        "entry": {
+          "Name": "Book Shelf",
+          "StartupWMClass": "Book Shelf"
+        }
+      },
+      "syncDesktopName": true
+    },
+    "deb": {
+      "artifactName": "book-shelf_${version}_amd64.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "resedit": "^3.1.1"
+  },
+  "homepage": "https://book-shelf-ll90.onrender.com",
+  "desktopName": "book-shelf.desktop"
+}

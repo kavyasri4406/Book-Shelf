@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:">
+<title>Book Shelf</title>
+<style>
+  html,body{height:100%;margin:0}
+  body{background:#1e1715;color:#f3e6cc;font:15px/1.5 system-ui,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;text-align:center;user-select:none}
+  h1{font:600 30px Georgia,serif;margin:18px 0 6px}
+  p{color:#bba98f;margin:0 0 4px}
+  canvas{image-rendering:pixelated;width:120px;height:132px}
+  .dots::after{content:'';animation:d 1.4s steps(4) infinite}
+  @keyframes d{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+  a{display:inline-block;margin-top:18px;padding:10px 22px;border-radius:999px;background:#c8473f;color:#fff;text-decoration:none;font-weight:600}
+  #off{display:none}
+</style>
+</head>
+<body>
+<div>
+  <canvas id="c" width="40" height="44"></canvas>
+  <h1>Book Shelf</h1>
+  <div id="on"><p class="dots">Opening your shelf</p><p style="font-size:13px">The first open after a while can take up to a minute.</p></div>
+  <div id="off"><p>Can’t reach Book Shelf right now.</p><p style="font-size:13px">Check your internet connection and try again.</p><a href="#retry">Try again</a></div>
+</div>
+<script>
+  // the little book buddy, napping while the shelf opens
+  const off=new URLSearchParams(location.search).get('offline');
+  if(off){document.getElementById('on').style.display='none';document.getElementById('off').style.display='block'}
+  const C={r:'#c8473f',d:'#8e2c27',p:'#f3e6cc',k:'#1a1210',w:'#fff',f:'#5a3a2a'};
+  const AWAKE=['.rrrrrrrp.','.rkrrrkrp.','.rwrrrwrp.','.rrrrrrrp.','.rrrddrrp.','.rrrrrrrp.','.drrrrrrp.'];
+  const NAP=['.rrrrrrrp.','rrkkrkkrpp','.rrrrrrrp.','.drrrrrrp.'];
+  const x=document.getElementById('c').getContext('2d');
+  function draw(t){
+    x.clearRect(0,0,40,44);
+    const body=off?AWAKE:NAP,top=44-8-body.length*4;
+    body.forEach((row,j)=>[...row].forEach((ch,i)=>{if(ch!=='.'){x.fillStyle=C[ch];x.fillRect(i*4,top+j*4,4,4)}}));
+    x.fillStyle=C.f;x.fillRect(8,44-8,8,8);x.fillRect(24,44-8,8,8);
+    if(!off){const n=1+Math.floor(t/600)%3;x.fillStyle='#bba98f';x.font='bold 9px monospace';x.fillText(Array(n).fill('z').join(' '),4,top-3)}
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+</script>
+</body>
+</html>

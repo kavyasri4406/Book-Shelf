@@ -6,3 +6,6 @@ __pycache__/
 # database connection strings (secrets)
 .env
 .env.*
+
+# the Windows app is built separately
+desktop/

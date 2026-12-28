@@ -7,3 +7,7 @@ __pycache__/
 .env
 .env.*
 .neon
+
+# Windows app build output
+desktop/node_modules/
+desktop/dist/

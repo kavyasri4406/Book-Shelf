@@ -1,0 +1,54 @@
+# Builds the Book Shelf desktop installers on GitHub's own Windows, Mac and Linux machines.
+# Download them from the repo's Actions tab: open the latest "Desktop apps" run, then "Artifacts".
+name: Desktop apps
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Book-Shelf-Windows
+            cmd: npx electron-builder --win nsis portable --x64 --publish never
+            files: |
+              desktop/dist/*.exe
+          - os: macos-latest
+            name: Book-Shelf-Mac
+            cmd: npx electron-builder --mac dmg --x64 --arm64 --publish never
+            files: |
+              desktop/dist/*.dmg
+          - os: ubuntu-latest
+            name: Book-Shelf-Linux
+            cmd: npx electron-builder --linux AppImage deb --x64 --publish never
+            files: |
+              desktop/dist/*.AppImage
+              desktop/dist/*.deb
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: ${{ matrix.cmd }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'   # no paid signing certificate; the Mac app is signed ad hoc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+          retention-days: 90
