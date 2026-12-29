@@ -1,4 +1,4 @@
-// Book Shelf for Windows: opens the Book Shelf website in its own window,
+// Book Shelf for Windows, Mac and Linux: opens the Book Shelf website in its own window,
 // so it is always the latest version and your account syncs with your phone.
 const { app, BrowserWindow, shell, session, Menu, net } = require('electron');
 const path = require('path');
@@ -11,6 +11,27 @@ app.setAppUserModelId('com.bookshelf.app');          // Windows notifications an
 
 // only one window: opening the app again brings the first one forward
 if (!app.requestSingleInstanceLock()) { app.quit(); }
+
+// Linux AppImage: add Book Shelf to the apps menu with its logo, so the window and dock show it too
+function linuxIntegrate() {
+  const appimage = process.env.APPIMAGE;
+  if (process.platform !== 'linux' || !appimage) return;
+  try {
+    const home = app.getPath('home'), share = path.join(home, '.local', 'share');
+    for (const size of ['16x16', '32x32', '48x48', '64x64', '128x128', '256x256', '512x512']) {
+      const dir = path.join(share, 'icons', 'hicolor', size, 'apps');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.copyFileSync(path.join(__dirname, 'build', 'icons', size + '.png'), path.join(dir, 'book-shelf.png'));
+    }
+    const apps = path.join(share, 'applications');
+    fs.mkdirSync(apps, { recursive: true });
+    fs.writeFileSync(path.join(apps, 'book-shelf.desktop'), [
+      '[Desktop Entry]', 'Name=Book Shelf', 'Comment=Your reading tracker',
+      `Exec="${appimage}" --no-sandbox %U`, 'Icon=book-shelf', 'Terminal=false', 'Type=Application',
+      'Categories=Education;', 'StartupWMClass=book-shelf', ''
+    ].join('\n'));
+  } catch (e) { console.log('menu entry not added:', e.message); }
+}
 
 let win = null;
 const stateFile = () => path.join(app.getPath('userData'), 'window.json');
@@ -26,7 +47,8 @@ async function siteIsUp() {
   catch (e) { console.log('waiting for site:', e.message); return false; }
 }
 async function openSite() {
-  const page = (name, q) => win.loadFile(path.join(__dirname, name), q ? { query: q } : undefined);
+  // a page can be replaced before it finishes loading; that is fine
+  const page = (name, q) => win.loadFile(path.join(__dirname, name), q ? { query: q } : undefined).catch(() => {});
   await page('loading.html');
   const started = Date.now();
   while (!(await siteIsUp())) {
@@ -74,6 +96,7 @@ function createWindow() {
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
 app.whenReady().then(() => {
+  linuxIntegrate();
   Menu.setApplicationMenu(null);
   // camera for the barcode scanner and notifications for the reading reminder, only for Book Shelf itself
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => {
