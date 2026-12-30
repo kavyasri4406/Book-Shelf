@@ -1709,7 +1709,7 @@ function sChart(range){
   const pages=T.pages,mins=T.mins;
   const fin=allFinishes().filter(f=>f.date&&(range==='all'||(range==='year'?f.date.slice(0,4)===String(now.getFullYear()):f.date>=buckets[0].k))).length;
   const active=new Set(inR.map(s=>s.date)).size;
-  $('#sv').innerHTML=`<div class="tiles"><div class="tile"><b>${pages}</b><span>pages read</span></div><div class="tile"><b>${T.est?'≈ ':''}${Math.floor(mins/60)}h ${mins%60}m</b><span>time reading${T.est?' (est.)':''}</span></div><div class="tile"><b>${fin}</b><span>books finished</span></div><div class="tile"><b>${active?Math.round(pages/active):0}</b><span>pages / reading day</span></div></div>
+  $('#sv').innerHTML=`<div class="tiles"><div class="tile"><b>${pages}</b><span>pages read</span></div><div class="tile"><b>${Math.floor(mins/60)}h ${mins%60}m</b><span>time reading${T.est?' (est.)':''}</span></div><div class="tile"><b>${fin}</b><span>books finished</span></div><div class="tile"><b>${active?Math.round(pages/active):0}</b><span>pages / reading day</span></div></div>
     <div class="muted" style="font-size:12px">Pages ${range==='month'?'per day (last 30 days)':'per month'}</div>
     <div class="chart">${buckets.map(b=>`<i title="${b.p}" style="height:${b.p/max*100}%;${b.p?'':'opacity:.25'}"></i>`).join('')}</div>
     <div class="xl"><span>${buckets[0].l}</span><span>${buckets[buckets.length-1].l}</span></div>`;
@@ -1803,29 +1803,33 @@ function sWrap(){
   wrapMode==='month'?sMonthWrap():sYearWrap();
 }
 function sYearWrap(){
-  const y=String(new Date().getFullYear());
-  const fin=allFinishes().filter(f=>f.date.startsWith(y)).map(f=>f.b);
-  const T=readTotals(d=>d.startsWith(y)),ss=T.ss,pages=T.pages,mins=T.mins,days=new Set(ss.map(s=>s.date));
-  const months=Array(12).fill(0);ss.forEach(s=>months[+s.date.slice(5,7)-1]+=s.pages||0);T.extra.forEach(e=>months[+e.date.slice(5,7)-1]+=e.pages);
-  const mx=Math.max(...months),busy=mx?new Date(+y,months.indexOf(mx),1).toLocaleString('en',{month:'long'}):'–';
-  const au={};fin.forEach(b=>{if(b.author)au[b.author]=(au[b.author]||0)+1});
-  const top=Object.entries(au).sort((a,b)=>b[1]-a[1])[0];
-  const fav=fin.filter(b=>b.rating).sort((a,b)=>b.rating-a.rating)[0];
-  const longest=fin.filter(b=>b.pages).sort((a,b)=>b.pages-a.pages)[0];
+  const now=thisYear()+'',first=firstYear();
+  if(!wrapYear||wrapYear>now)wrapYear=now;if(wrapYear<first)wrapYear=first;
+  const y=wrapYear,isNow=y===now,st=yearStats(y),fin=st.fin;
   const card=(b,label,extra)=>`<div class="wcard">${b?`<div style="width:56px;flex:none">${coverHTML(b)}</div>`:''}<div><span>${label}</span><b>${esc(b?b.title:extra[0])}</b><i>${extra[b?0:1]}</i></div></div>`;
-  $('#wv').innerHTML=`<div class="wraph"><span>Your</span><b>${y}</b><span>in books</span></div>
-    <div class="tiles">
-      <div class="tile"><b>${fin.length}</b><span>books finished${S.goal?` of ${S.goal}`:''}</span></div>
-      <div class="tile"><b>${pages.toLocaleString()}</b><span>pages read</span></div>
-      <div class="tile"><b>${T.est?'≈ ':''}${hm(mins)}</b><span>spent reading${T.est?' (est.)':''}</span></div>
-      <div class="tile"><b>${days.size}</b><span>reading days</span></div>
-      <div class="tile"><b>${bestStreak([...days])}</b><span>longest streak (days)</span></div>
-      <div class="tile"><b style="font-size:19px">${busy}</b><span>busiest month</span></div></div>
-    ${fav?card(fav,'Favourite book',[rstars(fav.rating)]):''}
-    ${top?card(null,'Most-read author',[top[0],`${top[1]} book${top[1]>1?'s':''}`]):''}
-    ${longest?card(longest,'Longest book',[`${longest.pages} pages`]):''}
-    ${fin.length?`<div class="muted" style="font-size:12px;margin:16px 0 8px">Finished in ${y}</div><div class="wgrid">${fin.map(b=>`<div>${coverHTML(b)}</div>`).join('')}</div>`:
-      '<div class="empty"><p>Finish a book this year and your wrap fills up here.</p></div>'}`;
+  $('#wv').innerHTML=`<div class="mwnav"><button class="back" id="ywp" aria-label="Previous year"${y<=first?' disabled style="opacity:.3"':''}>‹</button><div class="wraph" style="margin:0"><span>Your</span><b>${y}</b><span>in books${yearSoFar(y)?' · so far':''}</span></div><button class="back" id="ywn" aria-label="Next year"${isNow?' disabled style="opacity:.3"':''}>›</button></div>
+    ${st.books.length||st.pages?`<div class="tiles">
+      <div class="tile"><b>${fin.length}</b><span>book${fin.length===1?'':'s'} finished${isNow&&S.goal?` of ${S.goal}`:''}</span></div>
+      <div class="tile"><b>${st.pages.toLocaleString()}</b><span>pages read</span></div>
+      <div class="tile"><b>${hm(st.mins)}</b><span>spent reading${st.est?' (est.)':''}</span></div>
+      <div class="tile"><b>${st.days}</b><span>reading day${st.days===1?'':'s'}</span></div>
+      <div class="tile"><b id="ywg" style="font-size:${st.genre&&st.genre.length>10?16:20}px">${esc(st.genre||'–')}</b><span>top genre</span></div>
+      <div class="tile"><b>${st.streak}</b><span>longest streak (days)</span></div></div>
+    ${st.fav?card(st.fav,'Favourite book',[rstars(st.fav.rating)]):''}
+    ${st.author?card(null,'Most-read author',[st.author[0],`${st.author[1]} book${st.author[1]>1?'s':''}`]):''}
+    ${st.longest?card(st.longest,'Longest book',[`${st.longest.pages} pages`]):''}
+    ${st.busy?card(null,'Busiest month',[st.busy.name,`${st.busy.pages.toLocaleString()} pages`]):''}
+    ${st.bestDay?card(null,'Biggest reading day',[new Date(st.bestDay.date+'T12:00').toLocaleDateString('en',{day:'numeric',month:'short'}),`${st.bestDay.pages} pages`]):''}
+    ${fin.length?`<div class="muted" style="font-size:12px;margin:16px 0 8px">Finished in ${y}</div><div class="wgrid">${fin.map(b=>`<div>${coverHTML(b)}</div>`).join('')}</div>`:''}
+    <button class="btn y" id="ywshare" style="margin-top:18px">Share your ${y} wrap</button>`:
+      `<div class="empty"><p>${isNow?'Log some reading this year and your wrap fills up here.':'No reading was logged in this year.'}</p></div>`}`;
+  $('#ywp').onclick=()=>{if(y>first){wrapYear=String(+y-1);sWrap()}};
+  $('#ywn').onclick=()=>{if(!isNow){wrapYear=String(+y+1);sWrap()}};
+  if($('#ywshare'))$('#ywshare').onclick=()=>shareWrap(y);
+  // books without genre details yet: fetch them, then fill in the top genre without moving the page
+  const need=(fin.length?fin:st.read).filter(b=>!(b.subjects||[]).length&&!b.meta).slice(0,24);
+  if(need.length)Promise.all(need.map(b=>loadMeta(b).catch(()=>{}))).then(()=>{const el=$('#ywg');if(!el||wrapYear!==y)return;
+    const g=yearStats(y).genre;if(g){el.textContent=g;el.style.fontSize=(g.length>10?16:20)+'px'}});
 }
 
 /* ---------- ratings and reviews ---------- */
@@ -2034,7 +2038,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;toast('Installed')})
 // the visible page height (not the keyboard-shrunk one), so the tab bar sits on the real bottom edge
 (()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
   fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
-const APP_VERSION='28 Dec 2026 · 32';   // shown in Profile, so you can tell which version a phone has
+const APP_VERSION='30 Dec 2026 · 33';   // shown in Profile, so you can tell which version a phone has
 if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
@@ -2350,7 +2354,8 @@ function vHome(){
       <div class="hrow"><span>${lb?esc(lb.title):'Kept with its book and its page.'}</span><button class="btn sm y" id="hwn">Write a note</button></div></div>
     <button class="hcard hpick" id="hnext"><b>What should I read next?</b><span>Pick a mood and spin the wheel</span></button>
     ${upNextHTML()}
-    <button class="hcard wrapc" id="hwrap"><i>Wrap up</i><b>${now.toLocaleString('en',{month:'long'})} <em>so far</em></b></button>`;
+    <button class="hcard wrapc" id="hwrap"><i>Wrap up</i><b>${now.toLocaleString('en',{month:'long'})} <em>so far</em></b></button>
+    <button class="hcard wrapc" id="hwrapy"><i>Your year in books</i><b>${thisYear()} <em>${yearSoFar(String(thisYear()))?'so far':'wrapped'}</em></b></button>`;
   startBuddy();scheduleReminder();
   if(b){
     $('#hcov').onclick=()=>openBookPage(b);
@@ -2368,6 +2373,7 @@ function vHome(){
   $('#hnb').onclick=()=>{page={type:'notes'};render()};
   $('#hwn').onclick=()=>noteModal();
   $('#hwrap').onclick=()=>{tab='stats';statView='wrap';wrapMode='month';wrapMonth='';render()};
+  $('#hwrapy').onclick=()=>{tab='stats';statView='wrap';wrapMode='year';wrapYear='';render()};
   $('#hnext').onclick=()=>spinModal();
   bindUpNext();
 }
@@ -2608,8 +2614,8 @@ function genresOf(b){const t=((b.subjects||[]).join(' | ')+' | '+(b.tags||[]).jo
   return GENRES.filter(([,re])=>re.test(t)).map(([n])=>n).filter((n,i,a)=>!(n==='Romance'&&a.includes('Dark Romance'))).slice(0,3)}
 function topGenre(books){const c={};books.forEach(b=>genresOf(b).forEach(g=>c[g]=(c[g]||0)+1));const t=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];return t?t[0]:''}
 
-/* ---------- monthly wrap: Stats → Wrap → Month, and a story-sized card to share ---------- */
-let wrapMode='month',wrapMonth='';
+/* ---------- monthly and yearly wrap: Stats → Wrap, and a story-sized card to share ---------- */
+let wrapMode='month',wrapMonth='',wrapYear='';
 const monthKey=d=>dkey(d).slice(0,7);
 const monthName=m=>new Date(+m.slice(0,4),+m.slice(5,7)-1,1).toLocaleString('en',{month:'long',year:'numeric'});
 const shiftMonth=(m,n)=>monthKey(new Date(+m.slice(0,4),+m.slice(5,7)-1+n,1));
@@ -2623,6 +2629,18 @@ function monthStats(m){
   return {m,fin,read,books,pages,mins,est:T.est,days:days.length,streak:days.length?bestStreak(days):0,genre:topGenre(fin.length?fin:read),
     fav:fin.filter(b=>b.rating).sort((a,b)=>b.rating-a.rating)[0]||null,bestDay:best&&best[1]?{date:best[0],pages:best[1]}:null};
 }
+// the same numbers for a whole year ('2026'), plus the ones that only make sense over a year
+function yearStats(y){
+  const st=monthStats(y),au={},months=Array(12).fill(0),T=readTotals(d=>d.startsWith(y));
+  T.ss.forEach(s=>months[+s.date.slice(5,7)-1]+=s.pages||0);T.extra.forEach(e=>months[+e.date.slice(5,7)-1]+=e.pages);
+  const mx=Math.max(...months);
+  st.fin.forEach(b=>{if(b.author)au[b.author]=(au[b.author]||0)+1});
+  return {...st,author:Object.entries(au).sort((a,b)=>b[1]-a[1])[0]||null,
+    longest:st.fin.filter(b=>b.pages).sort((a,b)=>b.pages-a.pages)[0]||null,
+    busy:mx?{name:new Date(+y,months.indexOf(mx),1).toLocaleString('en',{month:'long'}),pages:mx}:null};
+}
+const firstYear=()=>[...S.sessions.map(s=>s.date),...allFinishes().map(f=>f.date)].filter(Boolean).map(d=>d.slice(0,4)).sort()[0]||String(thisYear());
+const yearSoFar=y=>y===String(thisYear())&&new Date().getMonth()<11;   // in December the year counts as wrapped
 const hm=mins=>mins>=60?`${Math.floor(mins/60)}h ${mins%60}m`:`${mins}m`;
 function sMonthWrap(){
   const now=monthKey(new Date());if(!wrapMonth||wrapMonth>now)wrapMonth=now;
@@ -2632,7 +2650,7 @@ function sMonthWrap(){
     ${st.books.length||st.pages?`<div class="tiles">
       <div class="tile"><b>${st.fin.length}</b><span>book${st.fin.length===1?'':'s'} finished</span></div>
       <div class="tile"><b>${st.pages.toLocaleString()}</b><span>pages read</span></div>
-      <div class="tile"><b>${st.est?'≈ ':''}${hm(st.mins)}</b><span>spent reading${st.est?' (est.)':''}</span></div>
+      <div class="tile"><b>${hm(st.mins)}</b><span>spent reading${st.est?' (est.)':''}</span></div>
       <div class="tile"><b>${st.days}</b><span>reading day${st.days===1?'':'s'}</span></div>
       <div class="tile"><b style="font-size:${st.genre&&st.genre.length>10?16:20}px">${esc(st.genre||'–')}</b><span>top genre</span></div>
       <div class="tile"><b>${st.streak}</b><span>best streak (days)</span></div></div>
@@ -2644,27 +2662,30 @@ function sMonthWrap(){
       `<div class="empty"><p>${isNow?'Log some reading this month and your wrap fills up here.':'No reading was logged in this month.'}</p></div>`}`;
   $('#mwp').onclick=()=>{wrapMonth=shiftMonth(wrapMonth,-1);sWrap()};
   $('#mwn').onclick=()=>{if(!isNow){wrapMonth=shiftMonth(wrapMonth,1);sWrap()}};
-  if($('#mwshare'))$('#mwshare').onclick=()=>shareMonthWrap(wrapMonth);
+  if($('#mwshare'))$('#mwshare').onclick=()=>shareWrap(wrapMonth);
   // books without genre details yet: fetch them once, then show the month again with its top genre
   const need=st.books.filter(b=>!(b.subjects||[]).length&&!b.meta).slice(0,12);
   if(need.length)Promise.all(need.map(b=>loadMeta(b).catch(()=>{}))).then(()=>{if(tab==='stats'&&statView==='wrap'&&wrapMode==='month'&&!page&&$('#wv')&&need.some(b=>(b.subjects||[]).length))sWrap()});
 }
-// draws the month on a 1080×1920 story card in the app's theme colours
-async function monthCardCanvas(m,withCovers){
-  const st=monthStats(m),t=APP_THEMES[S.theme]||APP_THEMES.classic,[, ,bg,card,card2,fg,muted,line,accent,accentfg,gold]=t;
+// draws a month ('2026-12') or a year ('2026') on a 1080×1920 story card in the app's theme colours
+async function wrapCardCanvas(m,withCovers){
+  const yr=m.length===4,st=yr?yearStats(m):monthStats(m),t=APP_THEMES[S.theme]||APP_THEMES.classic,[, ,bg,card,card2,fg,muted,line,accent,accentfg,gold]=t;
   const W=1080,H=1920,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,card2);g.addColorStop(.55,bg);g.addColorStop(1,bg);x.fillStyle=g;x.fillRect(0,0,W,H);
-  x.textAlign='center';x.fillStyle=muted;x.font='600 34px Georgia,serif';x.fillText('MY READING WRAP',W/2,150);
-  x.fillStyle=fg;x.font='bold 150px Georgia,serif';x.fillText(monthName(m).split(' ')[0],W/2,320,W-120);
-  x.fillStyle=accent;x.font='italic 52px Georgia,serif';x.fillText(m.slice(0,4)+(m===monthKey(new Date())?' · so far':''),W/2,400);
+  x.textAlign='center';x.fillStyle=muted;x.font='600 34px Georgia,serif';x.fillText(yr?'MY YEAR IN BOOKS':'MY READING WRAP',W/2,150);
+  x.fillStyle=fg;x.font='bold 150px Georgia,serif';x.fillText(yr?m:monthName(m).split(' ')[0],W/2,320,W-120);
+  x.fillStyle=accent;x.font='italic 52px Georgia,serif';x.fillText(yr?(yearSoFar(m)?'so far':'wrapped'):m.slice(0,4)+(m===monthKey(new Date())?' · so far':''),W/2,400);
   // covers
-  const show=(st.fin.length?st.fin:st.read).slice(0,6),cw=st.fin.length||st.read.length?(show.length>3?190:240):0,ch=Math.round(cw*1.5),gap=28;
+  const pick=[...new Set(st.fin.length?st.fin:st.read)];
+  if(yr&&pick.length>10)pick.sort((a,b)=>(b.rating||0)-(a.rating||0));   // a full year: your best-rated ten
+  const show=pick.slice(0,yr?10:6),big=show.length>6,cw=show.length?(big?170:show.length>3?190:240):0,ch=Math.round(cw*1.5),gap=big?22:28;
+  const ims=await Promise.all(show.map(b=>withCovers&&b.cover?loadImg(b.cover):null));   // all covers at once
   if(show.length){
-    const perRow=show.length>3?3:show.length,rows=Math.ceil(show.length/perRow),top=480;
+    const perRow=big?Math.ceil(show.length/2):show.length>3?3:show.length,rows=Math.ceil(show.length/perRow),top=480;
     for(let i=0;i<show.length;i++){
       const r=Math.floor(i/perRow),inRow=Math.min(perRow,show.length-r*perRow),col=i%perRow,rowW=inRow*cw+(inRow-1)*gap,bx=(W-rowW)/2+col*(cw+gap),by=top+r*(ch+gap),b=show[i];
       x.save();x.shadowColor='rgba(0,0,0,.45)';x.shadowBlur=30;x.shadowOffsetY=12;x.fillStyle=b.rgb?`rgb(${b.rgb.join(',')})`:pal(b.title);x.fillRect(bx,by,cw,ch);x.restore();
-      const im=withCovers&&b.cover?await loadImg(b.cover):null;
+      const im=ims[i];
       if(im)x.drawImage(im,bx,by,cw,ch);
       else{x.fillStyle='rgba(255,255,255,.92)';x.font='bold 26px Georgia,serif';x.textAlign='center';
         const words=b.title.split(' '),lines=[];let cur='';words.forEach(w=>{if(x.measureText(cur+' '+w).width>cw-24&&cur){lines.push(cur);cur=w}else cur=cur?cur+' '+w:w});lines.push(cur);
@@ -2673,20 +2694,20 @@ async function monthCardCanvas(m,withCovers){
     var after=top+rows*(ch+gap)+30;
   }else var after=520;
   // stat tiles
-  const tiles=[[st.fin.length,st.fin.length===1?'book finished':'books finished'],[st.pages.toLocaleString(),'pages read'],[(st.est?'≈ ':'')+hm(st.mins),st.est?'spent reading (est.)':'spent reading'],
-    [st.days,st.days===1?'reading day':'reading days'],[st.genre||'–','top genre'],[st.streak,'best streak (days)']];
+  const tiles=[[st.fin.length,st.fin.length===1?'book finished':'books finished'],[st.pages.toLocaleString(),'pages read'],[hm(st.mins),st.est?'spent reading (est.)':'spent reading'],
+    [st.days,st.days===1?'reading day':'reading days'],[st.genre||'–','top genre'],yr&&st.busy?[st.busy.name,'busiest month']:[st.streak,'best streak (days)']];
   const tw=(W-120-30)/2,th=150;
   tiles.forEach(([v,l],i)=>{const tx=60+(i%2)*(tw+30),ty=after+Math.floor(i/2)*(th+24);
     x.fillStyle=card;x.beginPath();x.roundRect?x.roundRect(tx,ty,tw,th,28):x.rect(tx,ty,tw,th);x.fill();
     x.textAlign='left';x.fillStyle=fg;x.font=`bold ${String(v).length>10?40:58}px Georgia,serif`;x.fillText(String(v),tx+32,ty+78,tw-60);
     x.fillStyle=muted;x.font='30px Georgia,serif';x.fillText(l,tx+32,ty+122,tw-60)});
   let y=after+3*(th+24)+40;
-  if(st.fav&&y<H-200){x.textAlign='center';x.fillStyle=muted;x.font='30px Georgia,serif';x.fillText('Favourite this month',W/2,y);
+  if(st.fav&&y<H-200){x.textAlign='center';x.fillStyle=muted;x.font='30px Georgia,serif';x.fillText(yr?'Favourite book':'Favourite this month',W/2,y);
     x.fillStyle=fg;x.font='bold 44px Georgia,serif';x.fillText(st.fav.title,W/2,y+58,W-140);x.fillStyle=gold;x.font='44px Georgia,serif';x.fillText('★'.repeat(st.fav.rating),W/2,y+116)}
   x.textAlign='center';x.fillStyle=muted;x.font='italic 30px Georgia,serif';x.fillText('Book Shelf',W/2,H-40);
   return c;
 }
-function shareMonthWrap(m){shareCard({heading:'Share your wrap',name:`reading-wrap-${m}.png`,shareTitle:'My reading wrap',draw:(st,cv)=>monthCardCanvas(m,cv)})}
+function shareWrap(m){shareCard({heading:m.length===4?`Share your ${m}`:'Share your wrap',name:`reading-wrap-${m}.png`,shareTitle:'My reading wrap',draw:(st,cv)=>wrapCardCanvas(m,cv)})}
 
 /* ---------- badges: earned from what you read; Profile shows them all ---------- */
 const BADGE_I={book:'M4 5h7v15H4zM13 5h7v15h-7z',stack:'M4 18h16M5 14h14M6 10h12M8 6h8',flame:'M12 3c1 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3-1-3 0-6 1-9z',
