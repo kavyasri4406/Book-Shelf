@@ -366,7 +366,7 @@
   .thsw{width:56px;height:42px;border-radius:10px;flex:none;display:flex;align-items:center;gap:6px;padding:0 9px;border:1px solid #0003}.thsw i{display:block;border-radius:3px}
   .thcard b{display:block;font:700 16px Georgia,serif}.thcard>span:last-child{font-size:12px;color:var(--muted)}
   .shprev{background:var(--card2);border-radius:14px;padding:10px;text-align:center;margin:10px 0;min-height:120px;display:flex;align-items:center;justify-content:center}
-  .shprev img{max-width:100%;max-height:300px;border-radius:6px;display:block}
+  .shprev img{max-width:100%;max-height:min(46vh,480px);border-radius:6px;display:block}
   .dots span{background:var(--card2);color:var(--muted)}.dots span.on{background:var(--amber);color:#3a2408}.dots span.fut{background:var(--card);opacity:.6}.dots span.today{outline:2px solid var(--accent)}
   .alink{display:block;padding:0;font-size:12px;color:var(--accent);text-align:left;text-decoration:underline;text-underline-offset:2px}
   .alink.big{display:inline-block;font-size:14px;margin-top:2px}
@@ -2038,7 +2038,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;toast('Installed')})
 // the visible page height (not the keyboard-shrunk one), so the tab bar sits on the real bottom edge
 (()=>{const fit=()=>{document.documentElement.style.setProperty('--app-h',innerHeight+'px');if(scrollY)scrollTo(0,0)};
   fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))})();
-const APP_VERSION='30 Dec 2026 · 33';   // shown in Profile, so you can tell which version a phone has
+const APP_VERSION='30 Dec 2026 · 34';   // shown in Profile, so you can tell which version a phone has
 if('serviceWorker' in navigator&&isSecureContext&&!VIEW){
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
@@ -2127,8 +2127,10 @@ async function paintBookFace(ctx,b,r,flat){
   if(isPlain(b)){const c=spineCols(b);ctx.fillStyle=`rgb(${c.bg})`;ctx.fillRect(r.x,r.y,r.w,r.h);gloss();
     ctx.fillStyle=`rgb(${c.fg})`;ctx.textBaseline='middle';const au=(b.author||'').split(',')[0].trim().toUpperCase(),ti=b.title.toUpperCase();
     if(flat){ctx.font='600 9px Arial,sans-serif';ctx.textAlign='left';ctx.fillText(ti.slice(0,18),r.x+6,r.y+r.h/2,r.w*.62);ctx.textAlign='right';ctx.font='500 7px Arial,sans-serif';ctx.fillText(lastName(b).toUpperCase().slice(0,10),r.x+r.w-6,r.y+r.h/2,r.w*.3)}
-    else{ctx.save();ctx.translate(r.x+r.w/2,r.y);ctx.rotate(Math.PI/2);ctx.textAlign='left';ctx.font='600 10.5px Arial,sans-serif';ctx.fillText(ti,9,0,r.h*.62);
-      ctx.textAlign='right';ctx.font='500 8px Arial,sans-serif';ctx.fillText(au,r.h-8,0,r.h*.3);ctx.restore()}
+    else{ctx.save();ctx.translate(r.x+r.w/2,r.y);ctx.rotate(Math.PI/2);// title and author share the spine: a long pair shows the surname only, then a smaller title
+      const tf=z=>`600 ${z}px Arial,sans-serif`,room=r.h-17;ctx.font=tf(10.5);const tw=ctx.measureText(ti).width;ctx.font='500 8px Arial,sans-serif';
+      const a=tw+ctx.measureText(au).width+8<=room?au:fitText(ctx,lastName(b).toUpperCase(),r.h*.32),aw=a?ctx.measureText(a).width+8:0;
+      ctx.textAlign='right';ctx.fillText(a,r.h-8,0);ctx.textAlign='left';ctx.fillText(shrinkText(ctx,ti,room-aw,10.5,7.5,tf),9,0);ctx.restore()}
     return}
   if(b.spineImg&&!flat){const im=await loadImg(b.spineImg);if(im){ctx.drawImage(im,r.x,r.y,r.w,r.h);gloss();return}}
   if(b.cover&&(S.shelf.spineStyle||'art')==='art'){
@@ -2668,18 +2670,116 @@ function sMonthWrap(){
   if(need.length)Promise.all(need.map(b=>loadMeta(b).catch(()=>{}))).then(()=>{if(tab==='stats'&&statView==='wrap'&&wrapMode==='month'&&!page&&$('#wv')&&need.some(b=>(b.subjects||[]).length))sWrap()});
 }
 // draws a month ('2026-12') or a year ('2026') on a 1080×1920 story card in the app's theme colours
-async function wrapCardCanvas(m,withCovers){
+const WSTYLES=[['covers','Covers'],['spines','Spines'],['stack','Stack'],['fav','Favourite'],['list','Book list'],['numbers','Just numbers']];
+const wrapBooks=st=>[...new Set(st.fin.length?st.fin:st.read)];
+function wrapStyles(m){   // only the styles this month or year has something for
+  const st=m.length===4?yearStats(m):monthStats(m),n=wrapBooks(st).length;
+  return WSTYLES.filter(([k])=>k==='numbers'||(k==='fav'?st.fav:n));
+}
+// shortens text with … so it fits the width in the current font
+function fitText(x,text,maxW){if(x.measureText(text).width<=maxW)return text;
+  let t=String(text);while(t.length>1&&x.measureText(t+'…').width>maxW)t=t.slice(0,-1);return t.trimEnd()+'…'}
+// splits books into n groups of about the same total thickness; returns the groups and the thickest one
+// makes the text smaller until it fits, and only then shortens it; leaves the font set
+function shrinkText(x,text,maxW,size,min,font){for(let z=size;;z-=size*.04){x.font=font(z);if(x.measureText(text).width<=maxW)return text;if(z<=min)return fitText(x,text,maxW)}}
+function splitEven(list,n,size,gap){
+  const total=list.reduce((a,b)=>a+size(b)+gap,0),g=Array.from({length:n},()=>[]);let acc=0;
+  list.forEach(b=>{const w=size(b)+gap;g[Math.min(n-1,Math.floor((acc+w/2)/total*n))].push(b);acc+=w});
+  return {g:g.filter(r=>r.length),max:Math.max(...g.map(r=>r.reduce((a,b)=>a+size(b)+gap,0)))};
+}
+const spineTall=b=>126+hash(b.title)%25;
+// books standing on ledges, looking like they do in the Library; returns where the drawing ends
+async function drawSpines(x,books,left,top,w,h){
+  let best=null;
+  for(let r=1;r<=4;r++){const e=splitEven(books,r,spineW,2),k=Math.min(3,w/e.max,(h/r-46)/150);if(!best||k>best.k)best={k,...e}}
+  const {k,g}=best,rowH=150*k+46;
+  for(let i=0;i<g.length;i++){
+    const row=g[i],rw=row.reduce((a,b)=>a+spineW(b)+2,-2)*k,base=top+i*rowH+150*k;let bx=left+(w-rw)/2;
+    for(const b of row){const bw=spineW(b),bh=spineTall(b);
+      x.save();x.shadowColor='rgba(0,0,0,.4)';x.shadowBlur=14;x.shadowOffsetX=5;x.fillStyle='#222';x.fillRect(bx,base-bh*k,bw*k,bh*k);x.restore();
+      x.save();x.translate(bx,base-bh*k);x.scale(k,k);await paintBookFace(x,b,{x:0,y:0,w:bw,h:bh},false);x.restore();
+      bx+=(bw+2)*k}
+    x.save();x.shadowColor='rgba(0,0,0,.45)';x.shadowBlur=22;x.shadowOffsetY=10;x.fillStyle=vGrad(x,base,20,[[0,'#a8713f'],[.25,'#7d4f2a'],[1,'#4b2d17']]);x.fillRect(left,base,w,20);x.restore();
+  }
+  return top+g.length*rowH;
+}
+// books lying flat in one or more piles
+function drawStack(x,books,left,top,w,h){
+  let best=null;
+  for(let c=1;c<=4;c++){const e=splitEven(books,c,spineW,.6),k=Math.min(3.4,(h-24)/e.max,(w-(c-1)*30)/c/158);if(!best||k>best.k)best={k,...e}}
+  const {k,g}=best,cw=158*k,base=top+best.max*k,all=g.length*cw+(g.length-1)*30;
+  g.forEach((pile,i)=>{const cx=left+(w-all)/2+i*(cw+30)+cw/2;let y=base;
+    pile.forEach(b=>{const bh=spineW(b)*k,bw=(spineTall(b)+7)*k,bx=cx-bw/2+(hash(b.title+'s')%9-4)*k*.8,c=spineCols(b);y-=bh+.6*k;
+      x.save();x.shadowColor='rgba(0,0,0,.4)';x.shadowBlur=14;x.shadowOffsetY=6;x.fillStyle=`rgb(${c.bg})`;x.beginPath();x.roundRect?x.roundRect(bx,y,bw,bh,k*2):x.rect(bx,y,bw,bh);x.fill();x.restore();
+      x.fillStyle=vGrad(x,y,bh,[[0,'rgba(255,255,255,.18)'],[.35,'rgba(0,0,0,0)'],[1,'rgba(0,0,0,.4)']]);x.fillRect(bx,y,bw,bh);
+      x.save();x.fillStyle=`rgb(${c.fg})`;x.globalAlpha=.55;x.fillRect(bx+bw*.045,y,Math.max(2,k),bh);x.fillRect(bx+bw*.95,y,Math.max(2,k),bh);x.globalAlpha=1;x.textBaseline='middle';
+      const fs=Math.min(bh*.5,11*k),pad=bw*.08,au=lastName(b).toUpperCase();
+      x.textAlign='right';x.font=`500 ${fs*.66}px Arial,sans-serif`;const aw=au?Math.min(bw*.28,x.measureText(au).width):0;if(au)x.fillText(fitText(x,au,bw*.28),bx+bw-pad,y+bh/2+1);
+      x.textAlign='left';x.fillText(shrinkText(x,b.title.toUpperCase(),bw-pad*2-aw-(aw?fs*.6:0),fs,fs*.68,z=>`600 ${z}px Arial,sans-serif`),bx+pad,y+bh/2+1);x.restore()})});
+  x.fillStyle=vGrad(x,base,20,[[0,'#a8713f'],[.25,'#7d4f2a'],[1,'#4b2d17']]);x.fillRect(left,base,w,20);
+  return base+20;
+}
+// covers already fetched for a card are kept, so changing the style is instant
+const cardImgs=new Map();
+async function cardImg(src){if(cardImgs.has(src))return cardImgs.get(src);const im=await loadImg(src);if(im)cardImgs.set(src,im);return im}
+async function wrapCardCanvas(m,withCovers,style='covers'){
   const yr=m.length===4,st=yr?yearStats(m):monthStats(m),t=APP_THEMES[S.theme]||APP_THEMES.classic,[, ,bg,card,card2,fg,muted,line,accent,accentfg,gold]=t;
   const W=1080,H=1920,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,card2);g.addColorStop(.55,bg);g.addColorStop(1,bg);x.fillStyle=g;x.fillRect(0,0,W,H);
+  const head=()=>{
   x.textAlign='center';x.fillStyle=muted;x.font='600 34px Georgia,serif';x.fillText(yr?'MY YEAR IN BOOKS':'MY READING WRAP',W/2,150);
   x.fillStyle=fg;x.font='bold 150px Georgia,serif';x.fillText(yr?m:monthName(m).split(' ')[0],W/2,320,W-120);
   x.fillStyle=accent;x.font='italic 52px Georgia,serif';x.fillText(yr?(yearSoFar(m)?'so far':'wrapped'):m.slice(0,4)+(m===monthKey(new Date())?' · so far':''),W/2,400);
+  };
+  head();
+  const pick=wrapBooks(st),sign=()=>{x.textAlign='center';x.textBaseline='alphabetic';x.fillStyle=muted;x.font='italic 30px Georgia,serif';x.fillText('Book Shelf',W/2,H-40);return c};
+  const favLabel=yr?'Favourite book':'Favourite this month',serif='Georgia,serif';
+  if(style==='numbers'){
+    x.textAlign='center';x.fillStyle=gold;x.font='bold 330px '+serif;x.fillText(String(st.fin.length),W/2,790,W-160);
+    x.fillStyle=fg;x.font='italic 54px '+serif;x.fillText(st.fin.length===1?'book finished':'books finished',W/2,880);
+    const au=st.author||(o=>o[0])(Object.entries(st.fin.reduce((a,b)=>(b.author&&(a[b.author]=(a[b.author]||0)+1),a),{})).sort((a,b)=>b[1]-a[1]));
+    const rows=[['Pages read',st.pages.toLocaleString()],[st.est?'Time reading (est.)':'Time reading',hm(st.mins)],['Reading days',st.days],['Best streak',`${st.streak} day${st.streak===1?'':'s'}`],
+      st.genre&&['Top genre',st.genre],yr&&st.busy&&['Busiest month',st.busy.name],au&&['Top author',au[0]],st.fav&&['Favourite',st.fav.title]].filter(Boolean),rh=Math.min(112,860/rows.length);
+    rows.forEach(([l,v],i)=>{const y=970+i*rh;x.fillStyle=line;x.fillRect(90,y,W-180,2);
+      x.textAlign='left';x.fillStyle=muted;x.font='36px '+serif;x.fillText(l,90,y+rh/2+14);const lw=x.measureText(l).width;
+      x.textAlign='right';x.fillStyle=fg;x.font='bold 46px '+serif;x.fillText(fitText(x,String(v),W-180-lw-50),W-90,y+rh/2+16)});
+    return sign();
+  }
+  if(style==='list'){
+    const list=pick.slice(0,20),extra=pick.length-list.length,top=490,rh=Math.min(120,(H-130-top-(extra?60:0))/list.length),fs=Math.min(46,rh*.46);
+    list.forEach((b,i)=>{const y=top+i*rh,mid=y+rh/2;x.fillStyle=line;if(i)x.fillRect(90,y,W-180,2);
+      x.textAlign='left';x.fillStyle=accent;x.font=`italic ${fs*.8}px ${serif}`;x.fillText(String(i+1),90,mid+fs*.3);
+      let sw=0;if(b.rating){x.textAlign='right';x.fillStyle=gold;x.font=`${fs*.72}px ${serif}`;const r='★'.repeat(Math.round(b.rating));sw=x.measureText(r).width+30;x.fillText(r,W-90,mid+fs*.28)}
+      const two=rh>=84,room=W-180-75-sw;x.textAlign='left';x.fillStyle=fg;x.font=`bold ${fs}px ${serif}`;const ti=fitText(x,b.title,room),tw=x.measureText(ti).width;x.fillText(ti,165,mid+(two?-fs*.02:fs*.33));
+      if(b.author){x.fillStyle=muted;x.font=`${fs*.66}px ${serif}`;if(two)x.fillText(fitText(x,b.author,room),165,mid+fs*.82);else if(room-tw>120)x.fillText(fitText(x,b.author,room-tw-24),165+tw+24,mid+fs*.33)}});
+    if(extra){x.textAlign='center';x.fillStyle=muted;x.font='italic 36px '+serif;x.fillText(`and ${extra} more`,W/2,top+list.length*rh+48)}
+    return sign();
+  }
+  if(style==='fav'&&st.fav){
+    const b=st.fav,im=withCovers&&b.cover?await cardImg(b.cover):null,cw=560,ch=840,cx=(W-cw)/2,cy=480,col=(b.rgb||hex2rgb(pal(b.title))).map(Math.round);
+    const gl=x.createRadialGradient(W/2,cy+ch/2,120,W/2,cy+ch/2,820);gl.addColorStop(0,`rgba(${col},.55)`);gl.addColorStop(1,`rgba(${col},0)`);x.fillStyle=gl;x.fillRect(0,0,W,H);head();
+    x.save();x.shadowColor='rgba(0,0,0,.5)';x.shadowBlur=60;x.shadowOffsetY=24;x.fillStyle=`rgb(${col})`;x.fillRect(cx,cy,cw,ch);x.restore();
+    if(im){const k=Math.max(cw/im.width,ch/im.height);x.save();x.beginPath();x.rect(cx,cy,cw,ch);x.clip();x.drawImage(im,cx+(cw-im.width*k)/2,cy+(ch-im.height*k)/2,im.width*k,im.height*k);x.restore()}
+    else{x.textAlign='center';x.fillStyle=`rgb(${inkFor(col)})`;x.font='bold 64px '+serif;wrapText(x,b.title,cw-80).slice(0,7).forEach((l,i)=>x.fillText(l,W/2,cy+150+i*80,cw-60))}
+    x.textAlign='center';x.fillStyle=muted;x.font='32px '+serif;x.fillText(favLabel,W/2,1400);
+    x.fillStyle=fg;x.font='bold 60px '+serif;x.fillText(fitText(x,b.title,W-140),W/2,1474);
+    x.fillStyle=muted;x.font='36px '+serif;x.fillText(fitText(x,b.author||'',W-160),W/2,1528);
+    x.fillStyle=gold;x.font='54px '+serif;x.fillText('★'.repeat(Math.round(b.rating)),W/2,1600);
+    [[st.fin.length,st.fin.length===1?'book':'books'],[st.pages.toLocaleString(),'pages'],[hm(st.mins),st.est?'reading (est.)':'reading']].forEach(([v,l],i)=>{const tx=W/2+(i-1)*320;
+      x.fillStyle=fg;x.font='bold 54px '+serif;x.fillText(String(v),tx,1720,300);x.fillStyle=muted;x.font='30px '+serif;x.fillText(l,tx,1766,300)});
+    return sign();
+  }
+  var after;
+  if((style==='spines'||style==='stack')&&pick.length){
+    const list=pick.slice(0,60);
+    await Promise.all(list.map(b=>b.sp||!withCovers?0:coverColor(b)));   // spine colours come from the covers
+    if(style==='stack')after=drawStack(x,list,60,470,W-120,650)+50;
+    else after=await drawSpines(x,list.map(b=>withCovers?b:{...b,cover:''}),60,470,W-120,660)+20;
+  }else{
   // covers
-  const pick=[...new Set(st.fin.length?st.fin:st.read)];
   if(yr&&pick.length>10)pick.sort((a,b)=>(b.rating||0)-(a.rating||0));   // a full year: your best-rated ten
   const show=pick.slice(0,yr?10:6),big=show.length>6,cw=show.length?(big?170:show.length>3?190:240):0,ch=Math.round(cw*1.5),gap=big?22:28;
-  const ims=await Promise.all(show.map(b=>withCovers&&b.cover?loadImg(b.cover):null));   // all covers at once
+  const ims=await Promise.all(show.map(b=>withCovers&&b.cover?cardImg(b.cover):null));   // all covers at once
   if(show.length){
     const perRow=big?Math.ceil(show.length/2):show.length>3?3:show.length,rows=Math.ceil(show.length/perRow),top=480;
     for(let i=0;i<show.length;i++){
@@ -2691,8 +2791,9 @@ async function wrapCardCanvas(m,withCovers){
         const words=b.title.split(' '),lines=[];let cur='';words.forEach(w=>{if(x.measureText(cur+' '+w).width>cw-24&&cur){lines.push(cur);cur=w}else cur=cur?cur+' '+w:w});lines.push(cur);
         lines.slice(0,5).forEach((l,j)=>x.fillText(l,bx+cw/2,by+50+j*34,cw-20))}
     }
-    var after=top+rows*(ch+gap)+30;
-  }else var after=520;
+    after=top+rows*(ch+gap)+30;
+  }else after=520;
+  }
   // stat tiles
   const tiles=[[st.fin.length,st.fin.length===1?'book finished':'books finished'],[st.pages.toLocaleString(),'pages read'],[hm(st.mins),st.est?'spent reading (est.)':'spent reading'],
     [st.days,st.days===1?'reading day':'reading days'],[st.genre||'–','top genre'],yr&&st.busy?[st.busy.name,'busiest month']:[st.streak,'best streak (days)']];
@@ -2702,12 +2803,11 @@ async function wrapCardCanvas(m,withCovers){
     x.textAlign='left';x.fillStyle=fg;x.font=`bold ${String(v).length>10?40:58}px Georgia,serif`;x.fillText(String(v),tx+32,ty+78,tw-60);
     x.fillStyle=muted;x.font='30px Georgia,serif';x.fillText(l,tx+32,ty+122,tw-60)});
   let y=after+3*(th+24)+40;
-  if(st.fav&&y<H-200){x.textAlign='center';x.fillStyle=muted;x.font='30px Georgia,serif';x.fillText(yr?'Favourite book':'Favourite this month',W/2,y);
+  if(st.fav&&y<H-200){x.textAlign='center';x.fillStyle=muted;x.font='30px Georgia,serif';x.fillText(favLabel,W/2,y);
     x.fillStyle=fg;x.font='bold 44px Georgia,serif';x.fillText(st.fav.title,W/2,y+58,W-140);x.fillStyle=gold;x.font='44px Georgia,serif';x.fillText('★'.repeat(st.fav.rating),W/2,y+116)}
-  x.textAlign='center';x.fillStyle=muted;x.font='italic 30px Georgia,serif';x.fillText('Book Shelf',W/2,H-40);
-  return c;
+  return sign();
 }
-function shareWrap(m){shareCard({heading:m.length===4?`Share your ${m}`:'Share your wrap',name:`reading-wrap-${m}.png`,shareTitle:'My reading wrap',draw:(st,cv)=>wrapCardCanvas(m,cv)})}
+function shareWrap(m){shareCard({heading:m.length===4?`Share your ${m}`:'Share your wrap',name:`reading-wrap-${m}.png`,shareTitle:'My reading wrap',styles:wrapStyles(m),draw:(style,cv)=>wrapCardCanvas(m,cv,style)})}
 
 /* ---------- badges: earned from what you read; Profile shows them all ---------- */
 const BADGE_I={book:'M4 5h7v15H4zM13 5h7v15h-7z',stack:'M4 18h16M5 14h14M6 10h12M8 6h8',flame:'M12 3c1 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3-1-3 0-6 1-9z',
@@ -2885,19 +2985,21 @@ function scanBarcode(){
 function shareCard({heading,name,shareTitle,styles,draw}){
   let style=styles?styles[0][0]:'',run=0,blob=null;
   openModal(`<h2 class="center serif">${esc(heading)}</h2>
-    ${styles?`<div class="fchips" style="justify-content:center">${styles.map(([k,l])=>`<button class="fchip2" data-cs="${k}">${esc(l)}</button>`).join('')}</div>`:''}
+    ${styles?`<div class="fchips" style="justify-content:center;flex-wrap:wrap">${styles.map(([k,l])=>`<button class="fchip2" data-cs="${k}">${esc(l)}</button>`).join('')}</div>`:''}
     <div class="shprev" id="csprev"><span class="muted">Drawing your card…</span></div>
     <div class="row"><button class="btn" id="csc">Close</button><button class="btn y" id="css" disabled>Save image</button></div>`,()=>{
     $('#csc').onclick=closeModal;
     const paint=async()=>{
-      const my=++run;blob=null;$('#css').disabled=true;
+      const my=++run;blob=null;$('#css').disabled=true;$('#csprev').style.opacity=.45;
       $('#modal').querySelectorAll('[data-cs]').forEach(x=>x.classList.toggle('on',x.dataset.cs===style));
       let b=null;
       // pictures from other sites can block saving; then it is drawn again without them
       for(const covers of [true,false]){
-        try{const c=await draw(style,covers);b=await new Promise((res,rej)=>{try{c.toBlob(x=>x?res(x):rej(new Error('blank')),'image/png')}catch(e){rej(e)}});break}catch(e){b=null}
+        try{const c=await draw(style,covers);const u=c.toDataURL('image/png');if(u.length<100)throw new Error('blank');   // toBlob waits for the browser to be idle: seconds, not milliseconds
+          b=new Blob([Uint8Array.from(atob(u.split(',')[1]),ch=>ch.charCodeAt(0))],{type:'image/png'});break}catch(e){b=null}
       }
       if(my!==run||!$('#csprev'))return;
+      $('#csprev').style.opacity='';
       if(!b){$('#csprev').innerHTML='<span class="muted">Could not draw the card.</span>';return}
       blob=b;const im=new Image();im.src=URL.createObjectURL(b);$('#csprev').innerHTML='';$('#csprev').appendChild(im);$('#css').disabled=false;
     };
